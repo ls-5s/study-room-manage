@@ -11,6 +11,13 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AiComposer: typeof import('./components/ai/AiComposer.vue')['default']
+    AiEvidenceTable: typeof import('./components/ai/AiEvidenceTable.vue')['default']
+    AiHistoryDrawer: typeof import('./components/ai/AiHistoryDrawer.vue')['default']
+    AiMessageList: typeof import('./components/ai/AiMessageList.vue')['default']
+    AiPartialResult: typeof import('./components/ai/AiPartialResult.vue')['default']
+    AiReportPanel: typeof import('./components/ai/AiReportPanel.vue')['default']
+    AiTaskStatus: typeof import('./components/ai/AiTaskStatus.vue')['default']
     AppNavigation: typeof import('./components/AppNavigation.vue')['default']
     CheckInPanel: typeof import('./components/reservation/CheckInPanel.vue')['default']
     CreateAdminDialog: typeof import('./components/admin/CreateAdminDialog.vue')['default']

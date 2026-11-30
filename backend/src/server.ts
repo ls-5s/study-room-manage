@@ -20,6 +20,7 @@ try {
     nodeEnv: config.nodeEnv,
     trustProxy: config.trustProxy,
     jobsEnabled: config.jobsEnabled,
+    ai: config.ai,
   });
 
   const server = app.listen(config.port, config.host);
@@ -38,7 +39,7 @@ try {
     forcedExit.unref();
 
     try {
-      const jobResults = await Promise.allSettled(jobs.map((job) => job.stop()));
+      const jobResults = await Promise.allSettled([...jobs.map((job) => job.stop()), app.locals.aiOperations.stop()]);
       const failedJobs = jobResults.filter((result) => result.status === 'rejected').length;
       if (failedJobs > 0) {
         logger.warn('server.jobs_stop_failed', { failedJobs });
@@ -60,6 +61,7 @@ try {
   server.once('listening', () => {
     logger.info('server.started', { host: config.host, port: config.port });
     for (const job of jobs) job.start();
+    app.locals.aiOperations.start();
     // Listening errors are handled above; a later error should go to the default handler
     // instead of silently shutting the server down.
     server.off('error', onListenError);

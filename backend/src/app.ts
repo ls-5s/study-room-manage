@@ -9,6 +9,7 @@ import { accessLog } from './middleware/access-log.js';
 import { errorHandler, HttpError, notFound } from './middleware/errors.js';
 import { securityHeaders } from './middleware/security-headers.js';
 import { createApiRouter } from './routes/index.js';
+import type { AiConfig } from './ai/config.js';
 
 export interface AppDependencies {
   database: Database;
@@ -18,6 +19,7 @@ export interface AppDependencies {
   nodeEnv?: 'development' | 'production' | 'test';
   trustProxy?: number;
   jobsEnabled?: boolean;
+  ai?: AiConfig;
 }
 
 // Creating/importing the app does not read .env, open a DB connection, listen, or register signals.
@@ -48,10 +50,12 @@ export function createApp(dependencies: AppDependencies) {
     nodeEnv: dependencies.nodeEnv ?? 'development',
     trustProxy: dependencies.trustProxy ?? 0,
     jobsEnabled: dependencies.jobsEnabled ?? true,
+    ...(dependencies.ai ? { ai: dependencies.ai } : {}),
   });
   app.use('/api/v1', api.router);
   // The HTTP server owns the lifecycle of background jobs; the app only exposes them.
   app.locals.jobs = api.jobs;
+  app.locals.aiOperations = api.aiOperations;
 
   app.use(notFound);
   app.use(errorHandler(logger));

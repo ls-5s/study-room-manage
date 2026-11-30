@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { isLogLevel, type LogLevel } from '../lib/logger.js';
+import { readAiConfig, type AiConfig } from '../ai/config.js';
 
 export interface DatabaseConfig {
   host: string;
@@ -24,6 +25,7 @@ export interface ServerConfig {
   logLevel: LogLevel;
   trustProxy: number;
   jobsEnabled: boolean;
+  ai: AiConfig;
 }
 
 export interface AuthConfig {
@@ -161,6 +163,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     logLevel: rawLogLevel,
     trustProxy: integer(env, 'TRUST_PROXY', 0, 10),
     jobsEnabled: booleanValue(env, 'JOBS_ENABLED', true),
+    ai: readAiConfig(env),
   };
 }
 

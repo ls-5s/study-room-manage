@@ -49,6 +49,12 @@ import { createAuthRouter } from './auth.routes.js';
 import { createSystemRouter } from './system.routes.js';
 import { createUserRouter } from './user.routes.js';
 import type { ServerJob } from '../types/jobs.js';
+import type { AiConfig } from '../ai/config.js';
+import { DeepSeekModel } from '../ai/model.js';
+import { AiOperationsService } from '../ai/service.js';
+import { SqlAiStore } from '../ai/store.js';
+import { createAiRouter } from '../ai/routes.js';
+import { BusinessQueryExecutor, queryBusinessTool } from '../ai/query.js';
 
 export interface ApiRouteDependencies {
   database: Database;
@@ -57,11 +63,13 @@ export interface ApiRouteDependencies {
   nodeEnv: 'development' | 'production' | 'test';
   trustProxy: number;
   jobsEnabled: boolean;
+  ai?: AiConfig;
 }
 
 export interface ApiRouter {
   router: Router;
   jobs: readonly ServerJob[];
+  aiOperations: AiOperationsService;
 }
 
 export function createApiRouter(dependencies: ApiRouteDependencies): ApiRouter {
@@ -249,5 +257,16 @@ export function createApiRouter(dependencies: ApiRouteDependencies): ApiRouter {
       requireAdmin,
     }),
   );
-  return { router, jobs };
+  const aiConfig = dependencies.ai ?? { baseUrl: 'https://api.deepseek.com', apiKey: '', model: 'deepseek-flash', perMinute: 5, maxActiveTasks: 3 };
+  const aiStore = new SqlAiStore(dependencies.database.sequelize);
+  const aiOperations = new AiOperationsService(aiStore, new DeepSeekModel(aiConfig),
+    new BusinessQueryExecutor({ sequelize: dependencies.database.sequelize, statistics: statisticsService, system: systemService }),
+    queryBusinessTool, aiConfig, dependencies.logger);
+  router.use(createAiRouter({ service: aiOperations, store: aiStore, authenticate: authenticateUser, requireAdmin,
+    authorize: async (token) => {
+      const auth = await sessions.authenticate(token);
+      if (!['admin', 'super_admin'].includes(auth.user.role)) throw new Error('Administrator access revoked');
+    },
+  }));
+  return { router, jobs, aiOperations };
 }

@@ -15,8 +15,9 @@ import {
 import { computed, type Component } from 'vue'
 import { useAuthStore } from '../stores/auth'
 
-const { activePath } = defineProps<{
+const { activePath, collapsed = false } = defineProps<{
   activePath: string
+  collapsed?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -76,6 +77,7 @@ const navigationGroups = computed<readonly NavigationGroup[]>(() => {
           { path: '/admin/violations', label: '违约管理', icon: Warning },
           { path: '/admin/feedback', label: '反馈处理', icon: ChatDotRound },
           { path: '/admin/reports', label: '统计报表', icon: DataAnalysis },
+          { path: '/admin/ai-operations', label: 'AI 运营分析', icon: ChatDotRound },
           { path: '/admin/system', label: '系统运维', icon: Setting },
           { path: '/admin/design-system', label: '设计系统', icon: Brush },
         ],
@@ -101,12 +103,25 @@ const navigationGroups = computed<readonly NavigationGroup[]>(() => {
 
 <template>
   <nav class="navigation" aria-label="主导航">
-    <el-menu :default-active="activePath" class="navigation-menu" router @select="handleSelect">
+    <el-menu
+      :default-active="activePath"
+      :collapse="collapsed"
+      :collapse-transition="false"
+      class="navigation-menu"
+      router
+      @select="handleSelect"
+    >
       <template v-for="group in navigationGroups" :key="group.key">
-        <li class="navigation-group-label" role="presentation">{{ group.label }}</li>
+        <li
+          class="navigation-group-label"
+          :class="{ 'is-collapsed': collapsed }"
+          role="presentation"
+        >
+          <span v-if="!collapsed">{{ group.label }}</span>
+        </li>
         <el-menu-item v-for="item in group.items" :key="item.path" :index="item.path">
           <el-icon><component :is="item.icon" /></el-icon>
-          <span>{{ item.label }}</span>
+          <template #title>{{ item.label }}</template>
         </el-menu-item>
       </template>
     </el-menu>
@@ -183,5 +198,19 @@ const navigationGroups = computed<readonly NavigationGroup[]>(() => {
 
 .navigation-group-label:first-child {
   margin-top: 0;
+}
+
+.navigation-group-label.is-collapsed {
+  height: 1px;
+  margin: 16px 12px;
+  background: var(--sidebar-border);
+}
+
+.navigation-group-label.is-collapsed:first-child {
+  display: none;
+}
+
+.navigation-menu.el-menu--collapse :deep(.el-menu-item .el-icon) {
+  margin-right: 0;
 }
 </style>

@@ -2,6 +2,20 @@ import type { RouteRecordRaw } from 'vue-router'
 
 export const statisticsRoutes: RouteRecordRaw[] = [
   {
+    path: 'admin/ai-operations',
+    name: 'admin-ai-operations',
+    component: () => import('../../views/ai/AiOperationsView.vue'),
+    meta: {
+      title: 'AI 运营分析',
+      description: '用自然语言查询运营数据，查看分析报告与证据。',
+      access: 'admin',
+      requiresAuth: true,
+      requiresAdmin: true,
+      navGroup: 'admin',
+      navLabel: 'AI 运营分析',
+    },
+  },
+  {
     path: 'admin/dashboard',
     name: 'admin-dashboard',
     component: () => import('../../views/statistics/DashboardView.vue'),

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Menu as MenuIcon, Reading } from '@element-plus/icons-vue'
+import { ArrowRight, Expand, Fold, Menu as MenuIcon, Reading } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { computed, shallowRef, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
@@ -12,7 +12,10 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const drawerOpen = shallowRef(false)
+const sidebarStorageKey = 'study-room-sidebar-collapsed'
+const sidebarCollapsed = shallowRef(readSidebarPreference())
 const logoutPending = shallowRef(false)
+const aiWorkspace = computed(() => route.path === '/admin/ai-operations')
 
 const title = computed(() =>
   typeof route.meta.title === 'string' ? route.meta.title : '校园自习室',
@@ -21,6 +24,23 @@ const activePath = computed(() =>
   typeof route.meta.activeNav === 'string' ? route.meta.activeNav : route.path,
 )
 const environment = computed(() => (import.meta.env.DEV ? '开发环境' : '生产环境'))
+
+function readSidebarPreference() {
+  try {
+    return localStorage.getItem(sidebarStorageKey) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function toggleSidebar() {
+  sidebarCollapsed.value = !sidebarCollapsed.value
+  try {
+    localStorage.setItem(sidebarStorageKey, String(sidebarCollapsed.value))
+  } catch {
+    // Storage may be unavailable; the menu still works for this visit.
+  }
+}
 
 async function handleLogout() {
   logoutPending.value = true
@@ -45,7 +65,7 @@ watch(
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'ai-workspace-shell': aiWorkspace }">
     <div class="workspace-atmosphere" aria-hidden="true">
       <span class="atmosphere-light atmosphere-light-primary" />
       <span class="atmosphere-light atmosphere-light-secondary" />
@@ -54,7 +74,12 @@ watch(
     <a class="skip-link" href="#main-content">跳到主要内容</a>
 
     <el-container class="layout-container">
-      <el-aside class="desktop-sidebar" width="248px">
+      <el-aside
+        id="desktop-navigation"
+        class="desktop-sidebar"
+        :class="{ 'is-collapsed': sidebarCollapsed }"
+        :width="sidebarCollapsed ? '80px' : '248px'"
+      >
         <div class="sidebar-content">
           <RouterLink class="brand" to="/home" aria-label="校园自习室，返回自习室首页">
             <span class="brand-mark" aria-hidden="true">
@@ -66,21 +91,28 @@ watch(
             </span>
           </RouterLink>
 
-          <AppNavigation :active-path="activePath" @navigate="drawerOpen = false" />
-
-          <div class="sidebar-foot">
-            <span class="environment-indicator" aria-hidden="true" />
-            <div>
-              <p class="environment-name">{{ environment }}</p>
-              <p class="environment-note">毕业设计项目</p>
-            </div>
-          </div>
+          <AppNavigation
+            :active-path="activePath"
+            :collapsed="sidebarCollapsed"
+            @navigate="drawerOpen = false"
+          />
         </div>
       </el-aside>
 
       <el-container class="workspace">
         <el-header class="topbar" height="72px">
           <div class="topbar-leading">
+            <el-button
+              class="desktop-menu-button"
+              circle
+              :aria-label="sidebarCollapsed ? '展开导航菜单' : '收起导航菜单'"
+              :title="sidebarCollapsed ? '展开导航菜单' : '收起导航菜单'"
+              :aria-expanded="!sidebarCollapsed"
+              aria-controls="desktop-navigation"
+              @click="toggleSidebar"
+            >
+              <el-icon><Expand v-if="sidebarCollapsed" /><Fold v-else /></el-icon>
+            </el-button>
             <el-button
               class="mobile-menu-button"
               circle
@@ -120,12 +152,12 @@ watch(
         <el-main id="main-content" class="main-content" tabindex="-1">
           <RouterView v-slot="{ Component }">
             <Transition name="page-shift" mode="out-in">
-              <component :is="Component" :key="route.fullPath" />
+              <component :is="Component" :key="aiWorkspace ? route.path : route.fullPath" />
             </Transition>
           </RouterView>
         </el-main>
 
-        <footer class="site-footer">
+        <footer v-if="!aiWorkspace" class="site-footer">
           <span>校园自习室预约管理系统</span>
           <span>每一份专注，都值得被认真守护。</span>
         </footer>
@@ -151,14 +183,6 @@ watch(
         </RouterLink>
 
         <AppNavigation :active-path="activePath" @navigate="drawerOpen = false" />
-
-        <div class="sidebar-foot">
-          <span class="environment-indicator" aria-hidden="true" />
-          <div>
-            <p class="environment-name">{{ environment }}</p>
-            <p class="environment-note">毕业设计项目</p>
-          </div>
-        </div>
       </div>
     </el-drawer>
   </div>
@@ -258,8 +282,11 @@ watch(
     ),
     var(--sidebar-surface);
   backdrop-filter: blur(24px) saturate(118%);
-  scrollbar-color: rgb(255 255 255 / 20%) transparent;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+
+.desktop-sidebar::-webkit-scrollbar {
+  display: none;
 }
 
 .sidebar-content,
@@ -268,6 +295,19 @@ watch(
   min-height: 100%;
   flex-direction: column;
   padding: 24px 16px 20px;
+}
+
+.desktop-sidebar.is-collapsed .sidebar-content {
+  padding-inline: 8px;
+}
+
+.desktop-sidebar.is-collapsed .brand {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.desktop-sidebar.is-collapsed .brand-text {
+  display: none;
 }
 
 .brand {
@@ -314,41 +354,6 @@ watch(
   color: var(--sidebar-text-muted);
   font-size: 0.75rem;
   line-height: 1rem;
-}
-
-.sidebar-foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: auto;
-  padding: 24px 8px 0;
-  border-top: 1px solid var(--sidebar-border);
-}
-
-.environment-indicator {
-  width: 8px;
-  height: 8px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--environment-indicator);
-  box-shadow: 0 0 0 4px var(--environment-indicator-ring);
-}
-
-.environment-name,
-.environment-note {
-  margin: 0;
-  font-size: 0.75rem;
-  line-height: 1rem;
-}
-
-.environment-name {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.environment-note {
-  margin-top: 4px;
-  color: var(--sidebar-text-muted);
 }
 
 .workspace {
@@ -442,6 +447,30 @@ watch(
   outline: none;
 }
 
+.ai-workspace-shell {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+.ai-workspace-shell .workspace-atmosphere {
+  display: none;
+}
+
+.ai-workspace-shell .layout-container,
+.ai-workspace-shell .workspace {
+  height: 100%;
+  min-height: 0;
+}
+
+.ai-workspace-shell .main-content {
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
 .site-footer {
   display: flex;
   width: 100%;
@@ -482,7 +511,8 @@ watch(
 }
 
 @media (max-width: 900px) {
-  .desktop-sidebar {
+  .desktop-sidebar,
+  .desktop-menu-button {
     display: none;
   }
 
