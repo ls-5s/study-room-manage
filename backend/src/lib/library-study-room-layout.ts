@@ -35,17 +35,17 @@ const tables: readonly TableSpec[] = [
   { id: 'quiet-table-2', prefix: 'QZ', x: 0.18, y: 0.82, orientation: 'horizontal', seatsPerSide: 3 },
   { id: 'quiet-table-3', prefix: 'QZ', x: 0.32, y: 0.69, orientation: 'horizontal', seatsPerSide: 3 },
   { id: 'quiet-table-4', prefix: 'QZ', x: 0.32, y: 0.82, orientation: 'horizontal', seatsPerSide: 3 },
-  { id: 'quiet-table-5', prefix: 'QZ', x: 0.82, y: 0.76, orientation: 'vertical', seatsPerSide: 3 },
-  { id: 'quiet-table-6', prefix: 'QZ', x: 0.9, y: 0.76, orientation: 'vertical', seatsPerSide: 3 },
-  { id: 'group-table-1', prefix: 'GR', x: 0.79, y: 0.25, orientation: 'vertical', seatsPerSide: 3 },
-  { id: 'group-table-2', prefix: 'GR', x: 0.85, y: 0.25, orientation: 'vertical', seatsPerSide: 3 },
-  { id: 'group-table-3', prefix: 'GR', x: 0.91, y: 0.25, orientation: 'vertical', seatsPerSide: 3 },
+  { id: 'quiet-table-5', prefix: 'QZ', x: 0.86, y: 0.7, orientation: 'horizontal', seatsPerSide: 3 },
+  { id: 'quiet-table-6', prefix: 'QZ', x: 0.86, y: 0.83, orientation: 'horizontal', seatsPerSide: 3 },
+  { id: 'group-table-1', prefix: 'GR', x: 0.85, y: 0.16, orientation: 'horizontal', seatsPerSide: 3 },
+  { id: 'group-table-2', prefix: 'GR', x: 0.85, y: 0.25, orientation: 'horizontal', seatsPerSide: 3 },
+  { id: 'group-table-3', prefix: 'GR', x: 0.85, y: 0.34, orientation: 'horizontal', seatsPerSide: 3 },
   { id: 'child-table-1', prefix: 'CH', x: 0.63, y: 0.69, orientation: 'horizontal', seatsPerSide: 2 },
   { id: 'child-table-2', prefix: 'CH', x: 0.63, y: 0.8, orientation: 'horizontal', seatsPerSide: 2 },
   { id: 'child-table-3', prefix: 'CH', x: 0.63, y: 0.91, orientation: 'horizontal', seatsPerSide: 2 },
-  { id: 'periodical-table-1', prefix: 'PJ', x: 0.6, y: 0.25, orientation: 'vertical', seatsPerSide: 3 },
-  { id: 'periodical-table-2', prefix: 'PJ', x: 0.66, y: 0.25, orientation: 'vertical', seatsPerSide: 3 },
-  { id: 'periodical-table-3', prefix: 'PJ', x: 0.72, y: 0.25, orientation: 'vertical', seatsPerSide: 3 },
+  { id: 'periodical-table-1', prefix: 'PJ', x: 0.64, y: 0.16, orientation: 'horizontal', seatsPerSide: 3 },
+  { id: 'periodical-table-2', prefix: 'PJ', x: 0.64, y: 0.25, orientation: 'horizontal', seatsPerSide: 3 },
+  { id: 'periodical-table-3', prefix: 'PJ', x: 0.64, y: 0.34, orientation: 'horizontal', seatsPerSide: 3 },
 ];
 
 function fixedElement(
@@ -72,7 +72,7 @@ function createTableGroup(spec: TableSpec, sequence: number) {
     rotation: 0,
     label: null,
   };
-  const seatOffset = 0.045;
+  const seatOffset = horizontal ? 0.042 : 0.04;
   const seats: LibraryDemoSeat[] = [];
   const sides = horizontal
     ? [
@@ -107,17 +107,17 @@ function createTableGroup(spec: TableSpec, sequence: number) {
 export function createLibraryStudyRoomLayout(): LibraryDemoLayout {
   const elements: LayoutElementInput[] = [
     fixedElement('zone-adult', 'zone', 0.29, 0.24, 0.3, 0.3, '成人阅览区'),
-    fixedElement('zone-periodical', 'zone', 0.62, 0.24, 0.22, 0.3, '期刊区'),
-    fixedElement('zone-group', 'zone', 0.87, 0.24, 0.2, 0.3, '研习间'),
-    fixedElement('zone-quiet', 'zone', 0.24, 0.75, 0.26, 0.31, '静音自习区'),
+    fixedElement('zone-periodical', 'zone', 0.64, 0.24, 0.2, 0.3, '期刊区'),
+    fixedElement('zone-group', 'zone', 0.85, 0.24, 0.22, 0.3, '研习间'),
+    fixedElement('zone-quiet', 'zone', 0.245, 0.75, 0.28, 0.31, '静音自习区'),
     fixedElement('zone-child', 'zone', 0.64, 0.77, 0.15, 0.36, '儿童阅读区'),
-    fixedElement('zone-window', 'zone', 0.86, 0.76, 0.19, 0.24, '靠窗自习区'),
+    fixedElement('zone-window', 'zone', 0.85, 0.76, 0.21, 0.24, '靠窗自习区'),
     fixedElement('aisle-main', 'aisle', 0.5, 0.45, 0.84, 0.07, '中央主过道'),
     fixedElement('aisle-upper', 'aisle', 0.4975, 0.255, 0.055, 0.27, '纵向通道'),
     fixedElement('aisle-lower', 'aisle', 0.4975, 0.74, 0.055, 0.38, '纵向通道'),
-    fixedElement('window-north-1', 'window', 0.22, 0.075, 0.16, 0.016, '窗'),
-    fixedElement('window-north-2', 'window', 0.5, 0.075, 0.16, 0.016, '窗'),
-    fixedElement('window-north-3', 'window', 0.78, 0.075, 0.16, 0.016, '窗'),
+    fixedElement('window-north-1', 'window', 0.22, 0.045, 0.16, 0.016, '窗'),
+    fixedElement('window-north-2', 'window', 0.5, 0.045, 0.16, 0.016, '窗'),
+    fixedElement('window-north-3', 'window', 0.78, 0.045, 0.16, 0.016, '窗'),
     fixedElement('door-entry-main', 'door', 0.08, 0.94, 0.055, 0.028, '主入口'),
     fixedElement('door-group-1', 'door', 0.8, 0.4, 0.045, 0.028, '研习间门'),
     fixedElement('door-group-2', 'door', 0.86, 0.4, 0.045, 0.028, '研习间门'),
@@ -125,10 +125,10 @@ export function createLibraryStudyRoomLayout(): LibraryDemoLayout {
     fixedElement('service-main', 'service', 0.12, 0.1, 0.16, 0.06, '服务台'),
     fixedElement('service-side', 'service', 0.89, 0.94, 0.13, 0.05, '咨询台'),
     fixedElement('board-discussion', 'board', 0.84, 0.1, 0.14, 0.025, '讨论白板'),
-    fixedElement('shelf-separator-1', 'shelf', 0.12, 0.58, 0.2, 0.025, '工具书'),
-    fixedElement('shelf-separator-2', 'shelf', 0.76, 0.58, 0.16, 0.025, '期刊架'),
-    fixedElement('shelf-child', 'shelf', 0.59, 0.61, 0.14, 0.022, '绘本架'),
-    fixedElement('shelf-window', 'shelf', 0.88, 0.61, 0.12, 0.022, '阅览架'),
+    fixedElement('shelf-separator-1', 'shelf', 0.12, 0.52, 0.2, 0.025, '工具书'),
+    fixedElement('shelf-separator-2', 'shelf', 0.76, 0.52, 0.16, 0.025, '期刊架'),
+    fixedElement('shelf-child', 'shelf', 0.59, 0.52, 0.14, 0.022, '绘本架'),
+    fixedElement('shelf-window', 'shelf', 0.88, 0.52, 0.12, 0.022, '阅览架'),
     fixedElement('label-restroom', 'label', 0.2, 0.98, 0.09, 0.028, '公共通道'),
   ];
   const seats: LibraryDemoSeat[] = [];

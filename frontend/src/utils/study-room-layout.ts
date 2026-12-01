@@ -169,8 +169,8 @@ export function generateTableGroupInBounds(
     ? Math.max(0.025, Math.min(0.07, height * 0.2))
     : Math.max(0.04, height * 0.72)
   const seatOffset = horizontal
-    ? Math.max(0.024, Math.min(0.045, (height - tableHeight) / 2 - 0.006))
-    : Math.max(0.024, Math.min(0.045, (width - tableWidth) / 2 - 0.006))
+    ? Math.max(0.024, Math.min(0.042, (height - tableHeight) / 2 - 0.006))
+    : Math.max(0.024, Math.min(0.04, (width - tableWidth) / 2 - 0.006))
   const firstNumber = Number(
     nextSeatNumber(existingNumbers, options.prefix).slice(options.prefix.length + 1),
   )

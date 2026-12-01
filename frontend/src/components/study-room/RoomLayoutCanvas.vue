@@ -508,7 +508,7 @@ watch(
         class="zone-caption"
         :style="{
           left: `${zone.x * 100}%`,
-          top: `${(zone.y - zone.height / 2 + 0.022) * 100}%`,
+          top: `${(zone.y - zone.height / 2) * 100}%`,
         }"
       >
         {{ zone.label || '区域' }}
@@ -542,9 +542,9 @@ watch(
         @click.stop="selectSeat(seat)"
       >
         <svg class="seat-shape" viewBox="0 0 48 38" aria-hidden="true">
-          <path class="seat-back" d="M14 2h20a6 6 0 0 1 6 6v11H8V8a6 6 0 0 1 6-6Z" />
-          <path class="seat-cushion" d="M5 17h38v8a6 6 0 0 1-6 6H11a6 6 0 0 1-6-6v-8Z" />
-          <path class="seat-legs" d="M12 32v4M36 32v4" />
+          <path class="seat-back" d="M13 2h22a4 4 0 0 1 4 4v6H9V6a4 4 0 0 1 4-4Z" />
+          <path class="seat-cushion" d="M6 10h36v15a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5V10Z" />
+          <path class="seat-legs" d="M12 30v5M36 30v5" />
         </svg>
         <span class="seat-label">{{ seat.seatNo }}</span>
       </button>
@@ -802,7 +802,7 @@ watch(
   z-index: 1;
   border: 2px dashed #5f7a69;
   border-radius: 12px;
-  background: rgb(218 237 224 / 66%);
+  background: rgb(218 237 224 / 42%);
 }
 
 .element-board {
@@ -915,7 +915,7 @@ watch(
   font-weight: 700;
   line-height: 1.1;
   pointer-events: none;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, calc(-100% - 4px));
   white-space: nowrap;
 }
 
@@ -938,7 +938,7 @@ watch(
   border: 0;
   background: transparent;
   cursor: grab;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) rotate(var(--seat-rotation, 0deg));
 }
 
 .layout-stage.is-compact .layout-seat {
@@ -947,8 +947,8 @@ watch(
 }
 
 .layout-stage.is-dense .layout-seat {
-  width: 24px;
-  height: 30px;
+  width: 26px;
+  height: 32px;
 }
 
 .layout-seat:active {
