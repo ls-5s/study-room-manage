@@ -55,7 +55,7 @@ const seatRotations = computed(
         v-for="element in elements"
         :key="element.id"
         class="plan-element"
-        :class="`element-${element.type}`"
+        :class="[`element-${element.type}`, { 'is-vertical': element.height > element.width }]"
         :style="{
           left: `${element.x * 100}%`,
           top: `${element.y * 100}%`,
@@ -98,10 +98,10 @@ const seatRotations = computed(
         :title="seat.disabledReason || seatStatusLabels[seat.status]"
         @click="isSelectable(seat) && emit('select', seat)"
       >
-        <svg class="seat-shape" viewBox="0 0 48 38" aria-hidden="true">
-          <path class="seat-back" d="M13 2h22a4 4 0 0 1 4 4v6H9V6a4 4 0 0 1 4-4Z" />
-          <path class="seat-cushion" d="M6 10h36v15a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5V10Z" />
-          <path class="seat-legs" d="M12 30v5M36 30v5" />
+        <svg class="seat-shape" viewBox="0 0 32 28" aria-hidden="true">
+          <rect class="seat-back" x="6" y="3" width="20" height="5" rx="2" />
+          <rect class="seat-cushion" x="5" y="10" width="22" height="14" rx="4" />
+          <path class="seat-legs" d="M8 24v2M24 24v2" />
         </svg>
         <span class="seat-label">{{ seat.seatNo }}</span>
       </button>
@@ -243,7 +243,7 @@ const seatRotations = computed(
 }
 
 .element-shelf {
-  overflow: hidden;
+  overflow: visible;
   border: 2px solid #715d48;
   border-radius: 3px;
   color: #4f432f;
@@ -332,8 +332,22 @@ const seatRotations = computed(
 }
 
 .element-shelf .element-label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max-content;
+  padding: 2px 4px;
   color: #4f432f;
   background: rgb(247 241 232 / 94%);
+  line-height: 1.35;
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+
+.element-shelf.is-vertical .element-label {
+  padding: 4px 2px;
+  text-orientation: upright;
+  writing-mode: vertical-rl;
 }
 
 .plan-seat {
@@ -342,8 +356,8 @@ const seatRotations = computed(
   --seat-back: #b8c1bf;
   position: absolute;
   z-index: 4;
-  width: 46px;
-  height: 52px;
+  width: 36px;
+  height: 42px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -352,8 +366,8 @@ const seatRotations = computed(
 }
 
 .public-stage.is-compact .plan-seat {
-  width: 38px;
-  height: 44px;
+  width: 32px;
+  height: 38px;
 }
 
 .public-stage.is-dense .plan-seat {
@@ -363,10 +377,22 @@ const seatRotations = computed(
 
 .seat-shape {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 50%;
+  width: 32px;
+  height: 28px;
   overflow: visible;
+  transform: translateX(-50%);
+}
+
+.public-stage.is-compact .seat-shape {
+  width: 28px;
+  height: 25px;
+}
+
+.public-stage.is-dense .seat-shape {
+  width: 24px;
+  height: 21px;
 }
 
 .seat-back {
@@ -394,7 +420,7 @@ const seatRotations = computed(
 
 .seat-label {
   position: absolute;
-  top: 35px;
+  top: 28px;
   left: 50%;
   display: grid;
   min-width: 30px;

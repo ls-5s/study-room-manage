@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { RequestHandler } from 'express';
+import { requireRole } from '../middleware/authorize.js';
 import type { createReservationController } from '../controllers/reservation.controller.js';
 import type { createCheckInController } from '../controllers/check-in.controller.js';
 import {
@@ -18,14 +19,15 @@ interface ReservationRouterDependencies {
 
 export function createReservationRouter(dependencies: ReservationRouterDependencies) {
   const router = Router();
+  const studentGuard = [dependencies.authenticate, requireRole('student')];
   router.post(
     '/reservations',
-    dependencies.authenticate,
+    ...studentGuard,
     dependencies.createLimiter,
     ...createReservationValidation,
     dependencies.reservations.create,
   );
-  router.get('/me/reservations', dependencies.authenticate, dependencies.reservations.listMine);
+  router.get('/me/reservations', ...studentGuard, dependencies.reservations.listMine);
   router.get('/reservations/:id', dependencies.authenticate, dependencies.reservations.getOne);
   router.post(
     '/reservations/:id/cancel',
@@ -36,7 +38,7 @@ export function createReservationRouter(dependencies: ReservationRouterDependenc
   );
   router.post(
     '/reservations/:id/check-in',
-    dependencies.authenticate,
+    ...studentGuard,
     ...checkInValidation,
     dependencies.checkIns.checkIn,
   );

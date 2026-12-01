@@ -92,7 +92,10 @@ export function validateRulesInput(input: {
   return { threshold, restrictionDays };
 }
 
-function normalizeStoredRules(raw: { threshold?: unknown; restrictionDays?: unknown }): ViolationRules {
+function normalizeStoredRules(raw: {
+  threshold?: unknown;
+  restrictionDays?: unknown;
+}): ViolationRules {
   const threshold = asInteger(raw.threshold);
   const restrictionDays = asInteger(raw.restrictionDays);
   return {
@@ -186,7 +189,12 @@ export class ViolationService {
   async updateRules(operatorId: string, input: { threshold: unknown; restrictionDays: unknown }) {
     const rules = validateRulesInput(input);
     await this.models.Violation.sequelize!.transaction(async (transaction) => {
-      await this.settings.setJson(VIOLATION_THRESHOLD_KEY, rules.threshold, operatorId, transaction);
+      await this.settings.setJson(
+        VIOLATION_THRESHOLD_KEY,
+        rules.threshold,
+        operatorId,
+        transaction,
+      );
       await this.settings.setJson(
         VIOLATION_RESTRICTION_DAYS_KEY,
         rules.restrictionDays,
@@ -268,10 +276,8 @@ export class ViolationService {
       throw error;
     }
 
-    const activeCount = await this.models.Violation.count({
-      where: { user_id: reservation.user_id, status: 'active' },
-      transaction,
-    });
+    const activeCount = (await this.lockActiveViolations(String(reservation.user_id), transaction))
+      .length;
     const next = computeRestriction({
       activeCount,
       threshold: rules.threshold,
@@ -325,10 +331,8 @@ export class ViolationService {
         return { id, status: 'revoked' as const, changed: false };
       }
 
-      const activeCount = await this.models.Violation.count({
-        where: { user_id: violation.user_id, status: 'active' },
-        transaction,
-      });
+      const activeCount = (await this.lockActiveViolations(String(violation.user_id), transaction))
+        .length;
       const rules = await this.getRules();
       // Revocation cannot create or extend a penalty, including an expired interval.
       user.violation_count = activeCount;
@@ -395,9 +399,7 @@ export class ViolationService {
     };
   }
 
-  async listAdmin(
-    filter: AdminViolationFilter,
-  ): Promise<ViolationPage<AdminViolationView>> {
+  async listAdmin(filter: AdminViolationFilter): Promise<ViolationPage<AdminViolationView>> {
     const where: Record<string | symbol, unknown> = {};
     if (filter.status) where.status = filter.status;
     const occurredAt: Record<symbol, string> = {};
@@ -419,7 +421,14 @@ export class ViolationService {
         {
           model: this.models.Reservation,
           as: 'reservation',
-          attributes: ['room_id', 'room_name_snapshot', 'seat_no_snapshot', 'reserve_date', 'start_at', 'end_at'],
+          attributes: [
+            'room_id',
+            'room_name_snapshot',
+            'seat_no_snapshot',
+            'reserve_date',
+            'start_at',
+            'end_at',
+          ],
           required: false,
         },
       ],
@@ -462,7 +471,8 @@ export class ViolationService {
       activeCount: Number(user?.violation_count ?? 0),
       threshold: rules.threshold,
       restrictionDays: rules.restrictionDays,
-      restrictionUntil: until && until.getTime() > this.now().getTime() ? toBusinessIso(until) : null,
+      restrictionUntil:
+        until && until.getTime() > this.now().getTime() ? toBusinessIso(until) : null,
     };
   }
 
@@ -505,35 +515,49 @@ export class ViolationService {
     let fixed = 0;
     for (const stub of users) {
       const userId = String(stub.id);
-      const activeCount = await this.models.Violation.count({
-        where: { user_id: userId, status: 'active' },
+      const changed = await this.models.Violation.sequelize!.transaction(async (transaction) => {
+        // Serialise with both no-show accounting and revocation before reading their state.
+        const user = await this.models.User.findByPk(userId, {
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        });
+        if (!user) return false;
+        const active = await this.lockActiveViolations(userId, transaction);
+        const activeCount = active.length;
+        const expected = computeRestriction({
+          activeCount,
+          threshold: rules.threshold,
+          restrictionDays: rules.restrictionDays,
+          occurredAt: active[0]?.occurred_at ?? now,
+          startedAt: user.restriction_started_at,
+          until: user.restriction_until,
+        });
+        const same =
+          Number(user.violation_count) === activeCount &&
+          this.sameInstant(user.restriction_started_at, expected.startedAt) &&
+          this.sameInstant(user.restriction_until, expected.until);
+        if (same) return false;
+        user.violation_count = activeCount;
+        user.restriction_started_at = expected.startedAt;
+        user.restriction_until = expected.until;
+        await user.save({ transaction });
+        return true;
       });
-      const latest = await this.models.Violation.findOne({
-        where: { user_id: userId, status: 'active' },
-        order: [['occurred_at', 'DESC']],
-      });
-      const user = await this.models.User.findByPk(userId);
-      if (!user) continue;
-      const expected = computeRestriction({
-        activeCount,
-        threshold: rules.threshold,
-        restrictionDays: rules.restrictionDays,
-        occurredAt: latest ? latest.occurred_at : now,
-        startedAt: user.restriction_started_at,
-        until: user.restriction_until,
-      });
-      const same =
-        Number(user.violation_count) === activeCount &&
-        this.sameInstant(user.restriction_started_at, expected.startedAt) &&
-        this.sameInstant(user.restriction_until, expected.until);
-      if (same) continue;
-      user.violation_count = activeCount;
-      user.restriction_started_at = expected.startedAt;
-      user.restriction_until = expected.until;
-      await user.save();
-      fixed += 1;
+      if (changed) fixed += 1;
     }
     return { scanned: users.length, fixed };
+  }
+
+  private lockActiveViolations(userId: string, transaction: Transaction) {
+    // A consistent read may use a snapshot from before the user lock was acquired.
+    // Locking reads see committed changes made by the previous owner of that lock.
+    return this.models.Violation.findAll({
+      attributes: ['id', 'occurred_at'],
+      where: { user_id: userId, status: 'active' },
+      order: [['occurred_at', 'DESC']],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
   }
 
   private sameInstant(left: Date | null, right: Date | null): boolean {

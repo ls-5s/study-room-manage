@@ -1095,6 +1095,7 @@ export class StudyRoomService {
     for (const item of input.upserts) {
       if (item.id) {
         if (upsertIds.has(item.id)) throw fieldError('upserts', '座位重复提交');
+        if (removeIds.has(item.id)) throw fieldError('upserts', '座位不能同时修改和移除');
         upsertIds.add(item.id);
       }
       const seatNo = item.seatNo.trim();
@@ -1123,7 +1124,6 @@ export class StudyRoomService {
         lock: transaction.LOCK.UPDATE,
       });
       const byId = new Map(seats.map((seat) => [String(seat.id), seat]));
-      const activeSeats = seats.filter((seat) => seat.archived_at === null);
       const allByNumber = new Map(
         seats.map((seat) => [seat.seat_no.toLocaleUpperCase('zh-CN'), seat]),
       );
@@ -1147,6 +1147,15 @@ export class StudyRoomService {
         }
       }
 
+      const effectiveActiveSeats = seats.filter((seat) => {
+        const id = String(seat.id);
+        return restoreIds.has(id) || (seat.archived_at === null && !removeIds.has(id));
+      });
+      const newSeatCount = input.upserts.filter((seat) => !seat.id).length;
+      if (effectiveActiveSeats.length + newSeatCount > 500) {
+        throw fieldError('upserts', '单个自习室最多保存 500 个座位');
+      }
+
       for (const [seatNo, seat] of allByNumber) {
         const seatId = String(seat.id);
         if (removeIds.has(seatId) || upsertIds.has(seatId)) continue;
@@ -1160,7 +1169,7 @@ export class StudyRoomService {
         const submittedSeats = new Map(
           input.upserts.filter((seat) => seat.id).map((seat) => [seat.id!, seat]),
         );
-        const effectiveSeats = activeSeats.map((seat) => {
+        const effectiveSeats = effectiveActiveSeats.map((seat) => {
           const submitted = submittedSeats.get(String(seat.id));
           return {
             seatNo: submitted?.seatNo.trim() ?? seat.seat_no,
@@ -1185,11 +1194,57 @@ export class StudyRoomService {
         }
       }
 
-      const occupied = seats.map((seat) => ({ row: seat.row_no, column: seat.column_no }));
       let nextGridRows = room.grid_rows;
       let nextGridColumns = room.grid_columns;
       let created = 0;
       let updated = 0;
+
+      let archived = 0;
+      let deleted = 0;
+      for (const id of removeIds) {
+        const seat = byId.get(id)!;
+        const pending = await this.reservations.countPendingReservations({ seatId: id });
+        if (pending > 0) {
+          throw new HttpError(409, 'CONFLICT', `仍有 ${pending} 条待签到预约，请先处理`);
+        }
+        if (await this.seatHistory.hasSeatHistory(id)) {
+          seat.status = 'disabled';
+          seat.archived_at = this.now();
+          await seat.save({ transaction });
+          archived += 1;
+        } else {
+          await seat.destroy({ transaction });
+          deleted += 1;
+        }
+      }
+
+      // Archived seats retain their logical cells for restoration; physical deletions free them.
+      const occupied = seats
+        .filter((seat) => !removeIds.has(String(seat.id)) || seat.archived_at !== null)
+        .map((seat) => ({ row: seat.row_no, column: seat.column_no }));
+
+      // Free changed numbers inside this transaction so swaps and rename chains satisfy
+      // the database's immediate unique constraint without changing seat identities.
+      const renames = input.upserts.filter((item) => {
+        const existing = item.id ? byId.get(item.id) : undefined;
+        return existing && !removeIds.has(item.id!) && item.seatNo.trim() !== existing.seat_no;
+      });
+      for (const item of renames) {
+        const active = await this.reservations.countActiveReservations({ seatId: item.id! });
+        if (active > 0) {
+          throw new HttpError(409, 'CONFLICT', '座位仍有活动预约，不能修改编号');
+        }
+      }
+      const reservedNumbers = new Set([...allByNumber.keys(), ...seatNumbers]);
+      for (const item of renames) {
+        let suffix = 0;
+        let temporaryNumber: string;
+        do {
+          temporaryNumber = `~${item.id}:${suffix++}`;
+        } while (reservedNumbers.has(temporaryNumber.toLocaleUpperCase('zh-CN')));
+        reservedNumbers.add(temporaryNumber.toLocaleUpperCase('zh-CN'));
+        await byId.get(item.id!)!.update({ seat_no: temporaryNumber }, { transaction });
+      }
 
       for (const item of input.upserts) {
         const seatNo = item.seatNo.trim();
@@ -1207,14 +1262,6 @@ export class StudyRoomService {
         const existing = item.id ? byId.get(item.id) : undefined;
         if (existing) {
           const previousStatus = existing.status;
-          if (seatNo !== existing.seat_no) {
-            const active = await this.reservations.countActiveReservations({
-              seatId: String(existing.id),
-            });
-            if (active > 0) {
-              throw new HttpError(409, 'CONFLICT', '座位仍有活动预约，不能修改编号');
-            }
-          }
           if (existing.status === 'available' && status !== 'available') {
             const pending = await this.reservations.countPendingReservations({
               seatId: String(existing.id),
@@ -1236,9 +1283,6 @@ export class StudyRoomService {
           continue;
         }
 
-        if (activeSeats.length + created >= 500) {
-          throw fieldError('upserts', '单个自习室最多保存 500 个座位');
-        }
         const allocation = nextLogicalSeatPosition(occupied, nextGridRows, nextGridColumns);
         if (!allocation) {
           throw new HttpError(409, 'CONFLICT', '座位逻辑网格已达到 50 × 50 上限');
@@ -1263,25 +1307,6 @@ export class StudyRoomService {
           { transaction },
         );
         created += 1;
-      }
-
-      let archived = 0;
-      let deleted = 0;
-      for (const id of removeIds) {
-        const seat = byId.get(id)!;
-        const pending = await this.reservations.countPendingReservations({ seatId: id });
-        if (pending > 0) {
-          throw new HttpError(409, 'CONFLICT', `仍有 ${pending} 条待签到预约，请先处理`);
-        }
-        if (await this.seatHistory.hasSeatHistory(id)) {
-          seat.status = 'disabled';
-          seat.archived_at = this.now();
-          await seat.save({ transaction });
-          archived += 1;
-        } else {
-          await seat.destroy({ transaction });
-          deleted += 1;
-        }
       }
 
       let restored = 0;
