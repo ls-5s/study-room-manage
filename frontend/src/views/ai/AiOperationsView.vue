@@ -233,11 +233,8 @@ onBeforeUnmount(() => {
     <div v-if="!narrow" class="ai-sidebar">
       <AiHistoryDrawer
         v-model:search="history.search.value"
-        v-model:page="history.page.value"
         :items="history.items.value"
         :selected-id="selectedId"
-        :page-size="history.pageSize"
-        :total="history.total.value"
         :loading="history.loading.value"
         :error="history.error.value"
         @create="select(null)"
@@ -483,11 +480,8 @@ onBeforeUnmount(() => {
     >
       <AiHistoryDrawer
         v-model:search="history.search.value"
-        v-model:page="history.page.value"
         :items="history.items.value"
         :selected-id="selectedId"
-        :page-size="history.pageSize"
-        :total="history.total.value"
         :loading="history.loading.value"
         :error="history.error.value"
         @create="select(null)"

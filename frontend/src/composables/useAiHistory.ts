@@ -5,9 +5,6 @@ import type { AiConversationSummary } from '../types/ai'
 export function useAiHistory() {
   const items = shallowRef<AiConversationSummary[]>([])
   const search = shallowRef('')
-  const page = shallowRef(1)
-  const pageSize = 12
-  const total = shallowRef(0)
   const loading = shallowRef(false)
   const error = shallowRef('')
   let controller: AbortController | undefined
@@ -15,22 +12,23 @@ export function useAiHistory() {
   let debounce: ReturnType<typeof setTimeout> | undefined
 
   async function refresh() {
+    clearTimeout(debounce)
     const current = ++sequence
     controller?.abort()
     controller = new AbortController()
     loading.value = true
     error.value = ''
     try {
-      const result = await getAiConversations(
-        page.value,
-        pageSize,
-        search.value.trim(),
-        controller.signal,
-      )
-      if (current !== sequence) return
-      items.value = result.items
-      total.value = result.total
-      if (page.value > 1 && !result.items.length) page.value -= 1
+      const conversations: AiConversationSummary[] = []
+      const query = search.value.trim()
+      const signal = controller.signal
+      for (let page = 1; ; page += 1) {
+        const result = await getAiConversations(page, 100, query, signal)
+        if (current !== sequence) return
+        conversations.push(...result.items)
+        if (!result.items.length || conversations.length >= result.total) break
+      }
+      items.value = conversations
     } catch (cause) {
       if (current === sequence)
         error.value = cause instanceof Error ? cause.message : '会话记录加载失败'
@@ -39,21 +37,16 @@ export function useAiHistory() {
     }
   }
 
-  watch(search, () => {
-    ++sequence
-    controller?.abort()
-    items.value = []
-    total.value = 0
-    clearTimeout(debounce)
-    debounce = setTimeout(() => {
-      if (page.value === 1) void refresh()
-      else page.value = 1
-    }, 300)
-  })
   watch(
-    page,
+    search,
     () => {
-      void refresh()
+      ++sequence
+      controller?.abort()
+      items.value = []
+      loading.value = true
+      error.value = ''
+      clearTimeout(debounce)
+      debounce = setTimeout(() => void refresh(), 300)
     },
     { immediate: true },
   )
@@ -63,5 +56,5 @@ export function useAiHistory() {
     controller?.abort()
   })
 
-  return { items, search, page, pageSize, total, loading, error, refresh }
+  return { items, search, loading, error, refresh }
 }

@@ -1,27 +1,21 @@
 <script setup lang="ts">
 import { Delete, Plus, RefreshRight, Search } from '@element-plus/icons-vue'
-import { computed } from 'vue'
 import type { AiConversationSummary } from '../../types/ai'
 
 const props = defineProps<{
   items: AiConversationSummary[]
   selectedId: string | null
   search: string
-  page: number
-  pageSize: number
-  total: number
   loading: boolean
   error: string
 }>()
 const emit = defineEmits<{
   'update:search': [value: string]
-  'update:page': [value: number]
   select: [id: string]
   create: []
   delete: [item: AiConversationSummary]
   retry: []
 }>()
-const pages = computed(() => Math.max(1, Math.ceil(props.total / props.pageSize)))
 
 function dateLabel(value: string): string {
   return new Intl.DateTimeFormat('zh-CN', {
@@ -72,6 +66,7 @@ function dateLabel(value: string): string {
         <button
           type="button"
           class="history-item-main"
+          :title="item.title || '未命名会话'"
           :aria-current="item.id === props.selectedId ? 'page' : undefined"
           @click="emit('select', item.id)"
         >
@@ -89,22 +84,14 @@ function dateLabel(value: string): string {
         {{ props.search ? '没有找到相关会话' : '还没有会话，从右侧提问开始' }}
       </p>
     </div>
-    <el-pagination
-      v-if="props.total > props.pageSize"
-      background
-      layout="prev, pager, next"
-      :current-page="props.page"
-      :page-count="pages"
-      :pager-count="5"
-      aria-label="会话历史分页"
-      @current-change="emit('update:page', $event)"
-    />
   </aside>
 </template>
 
 <style scoped>
 .history-panel {
   display: flex;
+  flex: 1;
+  height: 100%;
   min-width: 0;
   min-height: 0;
   flex-direction: column;
@@ -146,11 +133,15 @@ function dateLabel(value: string): string {
 }
 .history-list {
   display: grid;
-  min-height: 180px;
+  flex: 1;
+  min-height: 0;
   gap: 6px;
   align-content: start;
   overflow-y: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.history-list::-webkit-scrollbar {
+  display: none;
 }
 .history-item {
   display: flex;
@@ -185,11 +176,14 @@ function dateLabel(value: string): string {
   font: inherit;
 }
 .history-item strong {
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: 0.875rem;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .history-item small {
   color: var(--text-muted);
@@ -212,8 +206,5 @@ function dateLabel(value: string): string {
   color: var(--status-bad);
   font-size: 0.8rem;
   line-height: 1.5;
-}
-.history-panel :deep(.el-pagination) {
-  justify-content: center;
 }
 </style>
