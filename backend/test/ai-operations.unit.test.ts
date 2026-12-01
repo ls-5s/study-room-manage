@@ -337,6 +337,30 @@ test('格式修正提示指出答复字段，不接受没有证据引用的字�
   );
 });
 
+test('指标路径误填证据编号时明确反馈，并在有限修正后保留原始查询完成报告', async () => {
+  const invalid = {
+    title: '预约情况',
+    answer: [{ text: '预约共 {{E1.total}}。', evidenceIds: ['E1.total'] }],
+  };
+  assert.throws(() => validateNarrative(invalid, [sample]), /answer\[0\].evidenceIds.*E1.*收到：E1.total/);
+  const { store, service, seen, calls } = setup([
+    call('query_business', sample.query),
+    call('submit_report', invalid),
+    call('submit_report', { title: '预约情况', answer: [{ text: '预约共 {{E1.total}}。', evidenceIds: ['E1'] }] }),
+  ]);
+  await service.submit('1', store.conversationData.id, '预约总量', randomUUID(), async () => {});
+  assert.equal((await settle(store)).state, 'completed');
+  assert.equal(calls(), 3);
+  assert.equal(store.reportData?.narrative.answer?.[0]?.text, '预约共 6次。');
+  const feedback = seen[2]?.findLast(message => message.role === 'tool');
+  assert.ok(feedback?.content);
+  const correction = JSON.parse(feedback.content);
+  assert.match(correction.error, /收到：E1.total/);
+  assert.deepEqual(correction.availableMetrics, [{ evidenceId: 'E1', keys: ['total'] }]);
+  assert.match(correction.instruction, /不要写指标路径/);
+  await service.stop();
+});
+
 test('任务完成后保留独立简短答复及详细发现，不用完整报告替换对话', async () => {
   const value = {
     ...narrative(),
@@ -433,6 +457,27 @@ test('模型只接收有限明细，隐藏联系方式与账号字段', () => {
   assert.equal(clean.rows[0]?.user_id, '7');
   assert.equal(clean.rows[0]?.display_name, undefined);
   assert.doesNotMatch(JSON.stringify(clean.rows), /13800000000|a@b.com/);
+});
+
+test('用户姓名留在后端事实中，模型仅接收编号化标签，答复引用时补回姓名', () => {
+  const evidence: AiEvidence = {
+    ...sample,
+    query: { domain: 'violations', mode: 'aggregate', groupBy: 'user', filters: {} },
+    rows: [{ groupKey: '169', groupLabel: '测试学生甲', restrictionActive: true }],
+    facts: [
+      { key: 'row1_groupLabel', label: '姓名', value: '测试学生甲' },
+      { key: 'row1_restrictionActive', label: '当前预约限制', value: true },
+      { key: 'row1_restrictionUntil', label: '限制截止', value: '2026-12-07T00:15:00.000Z' },
+    ],
+  };
+  const safe = modelEvidence(evidence);
+  assert.equal(safe.rows[0]?.groupLabel, '用户#169');
+  assert.equal(safe.facts[0]?.value, '用户#169');
+  assert.doesNotMatch(JSON.stringify(safe), /测试学生甲/);
+  const answer = validateNarrative({ title: '违约排名', answer: [{ text: '{{E1.row1_groupLabel}}，当前预约限制中：{{E1.row1_restrictionActive}}，截至{{E1.row1_restrictionUntil}}。', evidenceIds: ['E1'] }] }, [evidence]);
+  assert.match(answer.answer![0]!.text, /测试学生甲/);
+  assert.match(answer.answer![0]!.text, /预约限制中：是/);
+  assert.match(answer.answer![0]!.text, /2026\/12\/07 08:15/);
 });
 test('模型调用关闭思考且不记录或回传密钥', async () => {
   let payload: Record<string, unknown> = {};

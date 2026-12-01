@@ -17,6 +17,9 @@ export const aiDomainLabels: Record<string, string> = {
 const fieldLabels: Record<string, string> = {
   id: '记录 ID',
   userId: '用户 ID',
+  userLabel: '姓名',
+  accountStatus: '账号状态',
+  restrictionActive: '预约限制中',
   roomId: '自习室 ID',
   seatId: '座位 ID',
   slotId: '时段 ID',
@@ -150,8 +153,23 @@ function readableValue(key: string, value: unknown, domain?: string): string {
   if (typeof value === 'boolean') return value ? '是' : '否'
   if (
     typeof value === 'string' &&
-    ['status', 'role', 'type', 'checkInState', 'groupKey'].includes(key)
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value) &&
+    Number.isFinite(Date.parse(value))
+  )
+    return new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(value))
+  if (
+    typeof value === 'string' &&
+    ['status', 'accountStatus', 'role', 'type', 'checkInState', 'groupKey'].includes(key)
   ) {
+    if (value === 'active' && domain === 'violations' && key !== 'accountStatus') return '有效'
     if (value === 'pending') return domain === 'reservations' ? '待签到' : '待处理'
     return valueLabels[value] ?? value
   }

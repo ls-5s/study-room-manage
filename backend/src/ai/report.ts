@@ -2,6 +2,21 @@ import type { AiEvidence, AiFact, AiNarrative, AiStatement, AiTool } from './con
 
 export function renderAiFact(fact: AiFact): string {
   if (fact.value === null) return '暂无可计算数据';
+  if (typeof fact.value === 'boolean') return fact.value ? '是' : '否';
+  if (
+    typeof fact.value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(fact.value) &&
+    Number.isFinite(Date.parse(fact.value))
+  )
+    return new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(fact.value));
   if (typeof fact.value === 'number') {
     const rounded = (n: number) => String(Number(n.toFixed(2)));
     if (fact.unit === 'ratio')
@@ -17,7 +32,13 @@ const statementSchema = {
   additionalProperties: false,
   properties: {
     text: { type: 'string', description: '不填写任何字面数字；使用 {{E1.factKey}} 引用事实值。' },
-    evidenceIds: { type: 'array', items: { type: 'string' } },
+    evidenceIds: {
+      type: 'array',
+      minItems: 1,
+      items: { type: 'string', pattern: '^E[1-9][0-9]*$' },
+      description:
+        '只填写本轮证据的 id，例如 ["E1","E2"]。不要填写 E1.row1_count、{{E1.count}} 或历史证据编号；指标路径仅用于 text 中的占位符。',
+    },
   },
   required: ['text', 'evidenceIds'],
 };
@@ -174,7 +195,9 @@ export function validateNarrative(input: unknown, evidence: AiEvidence[]): AiNar
         !item.evidenceIds.length ||
         item.evidenceIds.some((id) => typeof id !== 'string' || !byId.has(id))
       )
-        throw new Error('结论必须关联有效证据');
+        throw new Error(
+          `${name}[${index}].evidenceIds 必须是本轮证据编号数组，可用编号：${[...byId.keys()].join('、')}；不要填写指标路径、历史证据编号或空数组。收到：${Array.isArray(item.evidenceIds) ? item.evidenceIds.map(id => typeof id === 'string' && /^[A-Za-z][A-Za-z0-9_.]{0,100}$/.test(id) ? id : '[格式无效]').join('、') : '[非数组]'}`,
+        );
       const refs = [...(item.evidenceIds as string[])];
       // A valid metric reference unambiguously determines its source evidence.
       // Fill missing links without guessing or accepting unknown metrics.

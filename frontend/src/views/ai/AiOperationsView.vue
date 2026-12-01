@@ -459,6 +459,15 @@ onBeforeUnmount(() => {
             Boolean(selectedId && !conversation.conversation.value)
           "
           :active="conversation.busy.value"
+          :disabled-reason="
+            statusLoading
+              ? '正在连接 AI 服务…'
+              : statusError
+                ? 'AI 服务状态获取失败，请刷新重试'
+                : status && !enabled
+                  ? 'AI 服务未启用，历史记录仍可查看'
+                  : '正在加载会话…'
+          "
           :model="status?.model || ''"
           @submit="submit"
         />

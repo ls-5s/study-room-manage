@@ -2,7 +2,12 @@
 import { Top } from '@element-plus/icons-vue'
 import { computed, shallowRef } from 'vue'
 
-const props = defineProps<{ disabled: boolean; active: boolean; model?: string }>()
+const props = defineProps<{
+  disabled: boolean
+  active: boolean
+  model?: string
+  disabledReason?: string
+}>()
 const emit = defineEmits<{ submit: [value: string] }>()
 const content = shallowRef('')
 const canSend = computed(() => !props.disabled && !props.active && content.value.trim().length > 0)
@@ -23,10 +28,10 @@ function submit() {
       resize="none"
       :disabled="props.disabled || props.active"
       :placeholder="
-        props.disabled
-          ? 'AI 服务未配置，历史记录仍可查看'
-          : props.active
-            ? '当前会话正在处理任务…'
+        props.active
+          ? '当前会话正在处理任务…'
+          : props.disabled
+            ? props.disabledReason || '正在加载会话…'
             : '发送运营问题，例如：最近七天哪个自习室失约最多？'
       "
       aria-label="输入运营问题"

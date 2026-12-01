@@ -55,12 +55,20 @@ const rateNote = computed(() => {
   if (metric === 'utilizationRate') return '利用率按预约占用时长计算，不代表实际在场人数。'
   return ''
 })
-const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date())
-const unfinished = computed(() => evidence.value?.query.filters.dateTo === today)
+const unfinished = computed(() => {
+  const item = evidence.value
+  if (!item) return false
+  return (
+    item.query.filters.dateTo ===
+    new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(
+      new Date(item.generatedAt),
+    )
+  )
+})
 const incomplete = computed(() =>
   evidence.value?.facts.some(
     (fact) =>
-      ['missingDates', 'pendingDates'].includes(fact.key) &&
+      ['missingDays', 'pendingDays'].includes(fact.key) &&
       typeof fact.value === 'number' &&
       fact.value > 0,
   ),
@@ -68,7 +76,14 @@ const incomplete = computed(() =>
 function label(index: number) {
   const query = props.report.evidence[index]!.query
   const name = aiDomainLabels[query.domain]
-  return query.metric && query.metric !== 'count' ? `${name} · ${aiFieldLabel(query.metric)}` : name
+  const detail = query.groupBy
+    ? `按${aiFieldLabel(query.groupBy)}`
+    : query.mode === 'list'
+      ? '明细'
+      : query.metric && query.metric !== 'count'
+        ? aiFieldLabel(query.metric)
+        : '总数'
+  return `${name} · ${detail}${query.comparePrevious ? ' · 上期对比' : ''}`
 }
 </script>
 
@@ -124,7 +139,7 @@ function label(index: number) {
         >
       </template>
       <p v-if="rateNote || unfinished || incomplete" class="data-note">
-        {{ rateNote }}<span v-if="unfinished">今天的数据尚未结束。</span
+        {{ rateNote }}<span v-if="unfinished">生成时当天的数据尚未结束。</span
         ><span v-if="incomplete">部分日期数据缺失或尚未结算。</span>
       </p>
       <el-button

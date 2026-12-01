@@ -185,17 +185,19 @@ export class BusinessQueryExecutor implements AiQueryExecutor {
     const keyword = query.filters.keyword;
     if (!keyword) return;
     const escaped = `%${keyword.replace(/[\\%_]/g, '\\$&')}%`;
-    const replacements = { keyword: escaped, cutoff: now };
-    const candidates: { kind: 'userId' | 'roomId'; id: string }[] = [];
+    const replacements = { keyword: escaped, exactKeyword: keyword, cutoff: now };
+    let candidates: { kind: 'userId' | 'roomId'; id: string; label?: string | undefined; exact?: boolean }[] = [];
     if (['users', 'audit', 'reservations', 'violations', 'feedback'].includes(query.domain)) {
-      const users = await this.select('SELECT CAST(id AS CHAR) AS id FROM users WHERE created_at <= :cutoff AND (display_name LIKE :keyword OR username LIKE :keyword OR student_no LIKE :keyword) ORDER BY id LIMIT 21', replacements, signal);
-      candidates.push(...users.map((row) => ({ kind: 'userId' as const, id: String(row.id) })));
+      const users = await this.select('SELECT CAST(id AS CHAR) AS id, display_name AS label, (display_name = :exactKeyword OR username = :exactKeyword OR student_no = :exactKeyword) AS exactName FROM users WHERE created_at <= :cutoff AND (display_name LIKE :keyword OR username LIKE :keyword OR student_no LIKE :keyword) ORDER BY exactName DESC, id LIMIT 21', replacements, signal);
+      candidates.push(...users.map((row) => ({ kind: 'userId' as const, id: String(row.id), label: typeof row.label === 'string' ? redactAiText(row.label).slice(0, 100) : undefined, exact: number(row.exactName) === 1 })));
     }
     if (!['users', 'audit'].includes(query.domain)) {
-      const rooms = await this.select('SELECT CAST(id AS CHAR) AS id FROM study_rooms WHERE created_at <= :cutoff AND (name LIKE :keyword OR location LIKE :keyword) ORDER BY id LIMIT 21', replacements, signal);
-      candidates.push(...rooms.map((row) => ({ kind: 'roomId' as const, id: String(row.id) })));
+      const rooms = await this.select('SELECT CAST(id AS CHAR) AS id, name AS label, (name = :exactKeyword) AS exactName FROM study_rooms WHERE created_at <= :cutoff AND (name LIKE :keyword OR location LIKE :keyword) ORDER BY exactName DESC, id LIMIT 21', replacements, signal);
+      candidates.push(...rooms.map((row) => ({ kind: 'roomId' as const, id: String(row.id), label: typeof row.label === 'string' ? redactAiText(row.label).slice(0, 100) : undefined, exact: number(row.exactName) === 1 })));
     }
-    if (candidates.length !== 1) throw new QueryClarification(candidates.length ? '关键词匹配多个用户或房间，请用明确的 ID 选择；如选项不全，请缩小关键词。' : '关键词没有匹配用户或房间，请更换关键词或提供 ID。', candidates.length ? [...candidates.slice(0, 5).map((candidate) => `${candidate.kind}=${candidate.id}`), ...(candidates.length > 5 ? ['缩小关键词以查找其他匹配对象'] : [])] : ['提供 userId 或 roomId']);
+    const exact = candidates.filter(candidate => candidate.exact);
+    if (exact.length) candidates = exact;
+    if (candidates.length !== 1) throw new QueryClarification(candidates.length ? '匹配到多个对象，请选择要查询的对象；如选项不全，请缩小关键词。' : '关键词没有匹配用户或房间，请更换关键词或提供 ID。', candidates.length ? [...candidates.slice(0, 5).map((candidate) => candidate.label ? `${candidate.label}（${candidate.kind}=${candidate.id}）` : `${candidate.kind}=${candidate.id}`), ...(candidates.length > 5 ? ['缩小关键词以查找其他匹配对象'] : [])] : ['提供 userId 或 roomId']);
     const match = candidates[0]!;
     if (query.filters[match.kind] && query.filters[match.kind] !== match.id) queryValidationError(`filters.${match.kind}`, '关键词和已指定 ID 冲突');
     query.filters[match.kind] = match.id;
@@ -280,6 +282,19 @@ export class BusinessQueryExecutor implements AiQueryExecutor {
     const params: Replacements = { rowLimit: query.limit! };
     const where = this.where(query, cutoff, params, 'q_', selection);
     const fields = { ...source.fields };
+    if (query.domain === 'users' && query.mode === 'list') {
+      fields.userLabel = "COALESCE(NULLIF(b.display_name, ''), CONCAT('用户#', b.id))";
+      fields.restrictionActive = 'CASE WHEN b.restriction_until > :q_cutoff THEN 1 ELSE 0 END';
+    }
+    const userGroup = query.mode === 'aggregate' && query.groupBy === 'user' && source.user;
+    if (userGroup) {
+      fields.userLabel = `(SELECT COALESCE(NULLIF(ul.display_name, ''), CONCAT('用户#', ul.id)) FROM users ul WHERE ul.id = ${source.user})`;
+      if (query.domain === 'violations') {
+        fields.accountStatus = `(SELECT ul.status FROM users ul WHERE ul.id = ${source.user})`;
+        fields.restrictionUntil = `(SELECT ul.restriction_until FROM users ul WHERE ul.id = ${source.user})`;
+        fields.restrictionActive = `CASE WHEN (SELECT ul.restriction_until FROM users ul WHERE ul.id = ${source.user}) > :q_cutoff THEN 1 ELSE 0 END`;
+      }
+    }
     if (query.domain === 'rooms') fields.name = 'b.name';
     if (query.domain === 'feedback' && query.mode === 'list') {
       fields.description = 'b.description';
@@ -304,10 +319,12 @@ export class BusinessQueryExecutor implements AiQueryExecutor {
     let totalExpression: string;
     if (query.mode === 'aggregate' && query.groupBy) {
       const group = source.groups[query.groupBy]!;
-      const label = query.groupBy === 'room' && fields.roomName ? ', MAX(roomName) AS groupLabel' : '';
-      ctes += `, grouped AS (SELECT \`${group}\` AS groupKey${label}, ${aggregates} FROM base GROUP BY \`${group}\`), ranked AS (SELECT grouped.*, RANK() OVER (ORDER BY \`${metric}\` ${direction}) AS ranking FROM grouped)`;
+      const label = query.groupBy === 'room' && fields.roomName ? ', MAX(roomName) AS groupLabel' : userGroup ? ', MAX(userLabel) AS groupLabel' : '';
+      const currentUserFields = userGroup && query.domain === 'violations' ? ['accountStatus', 'restrictionUntil', 'restrictionActive'] : [];
+      const userProjection = currentUserFields.map(key => `, MAX(\`${key}\`) AS \`${key}\``).join('');
+      ctes += `, grouped AS (SELECT \`${group}\` AS groupKey${label}${userProjection}, ${aggregates} FROM base GROUP BY \`${group}\`), ranked AS (SELECT grouped.*, RANK() OVER (ORDER BY \`${metric}\` ${direction}) AS ranking FROM grouped)`;
       selected = `SELECT * FROM ranked ORDER BY \`${metric}\` ${direction}, groupKey ASC LIMIT :rowLimit`;
-      projection = ['groupKey', ...(label ? ['groupLabel'] : []), ...Object.keys(expressions), 'ranking'];
+      projection = ['groupKey', ...(label ? ['groupLabel'] : []), ...currentUserFields, ...Object.keys(expressions), 'ranking'];
       totalExpression = '(SELECT COUNT(*) FROM grouped)';
     } else if (query.mode === 'aggregate') {
       ctes += `, grouped AS (SELECT ${aggregates} FROM base)`;
@@ -331,6 +348,9 @@ export class BusinessQueryExecutor implements AiQueryExecutor {
       if (query.domain === 'audit' && !/^user\.[a-z_]{1,50}$/.test(String(output.action))) output.action = '[REDACTED]';
       if (query.domain === 'audit' && query.mode === 'list') { output.before = '[REDACTED]'; output.after = '[REDACTED]'; output.reason = '[REDACTED]'; }
       if (query.domain === 'feedback') for (const key of ['description', 'result'])
+        if (typeof output[key] === 'string') output[key] = redactAiText(output[key] as string);
+      if ('restrictionActive' in output) output.restrictionActive = Boolean(number(output.restrictionActive));
+      for (const key of ['userLabel', ...(userGroup ? ['groupLabel'] : [])])
         if (typeof output[key] === 'string') output[key] = redactAiText(output[key] as string);
       return output;
     });

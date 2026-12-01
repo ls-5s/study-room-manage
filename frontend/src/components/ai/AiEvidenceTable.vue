@@ -22,6 +22,10 @@ const columns = computed(() => {
       signInRate: ['checkedInCount', 'settledReservationCount'],
       utilizationRate: ['reservationCount'],
     }
+    if (metric === 'count' && query.domain === 'seats')
+      companions.count = ['availableCount', 'maintenanceCount', 'disabledCount']
+    if (query.domain === 'violations' && query.groupBy === 'user')
+      companions[metric] = ['accountStatus', 'restrictionActive', 'restrictionUntil']
     selected = [
       keys.has('groupLabel') ? 'groupLabel' : 'groupKey',
       metric,
@@ -32,7 +36,15 @@ const columns = computed(() => {
     ]
   } else {
     const fields: Record<string, string[]> = {
-      users: ['id', 'role', 'status', 'violationCount', 'restrictionUntil'],
+      users: [
+        'userLabel',
+        'id',
+        'role',
+        'status',
+        'violationCount',
+        'restrictionActive',
+        'restrictionUntil',
+      ],
       rooms: ['name', 'status', 'bookableFrom'],
       seats: ['roomName', 'seatNo', 'status'],
       slots: ['roomName', 'startTime', 'endTime', 'status'],

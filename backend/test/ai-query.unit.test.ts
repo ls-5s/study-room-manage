@@ -68,12 +68,26 @@ test('SQL binds keyword including quotes, preserves huge IDs as strings, only SE
   assert.equal(evidence.userSelection?.filters.userId, '18446744073709551615');
 });
 
-test('ambiguous users/rooms and missing keyword matches produce actionable clarification with IDs only', async () => {
+test('ambiguous users/rooms show safe names with explicit IDs and never silently choose a match', async () => {
   const { executor } = harness((call) => call.sql.includes('display_name LIKE') ? [{ id: '1' }, { id: '2' }] : []);
   await assert.rejects(executor.execute({ domain: 'users', mode: 'list', filters: { keyword: '张' } }, {}, 'e', signal()), (error: unknown) => error instanceof QueryClarification && error.options.join(',') === 'userId=1,userId=2');
-  const other = harness((call) => call.sql.includes('location LIKE') ? [{ id: '7' }, { id: '8' }] : []);
-  await assert.rejects(other.executor.execute({ domain: 'rooms', mode: 'list', filters: { keyword: '图书馆' } }, {}, 'e', signal()), QueryClarification);
+  const other = harness((call) => call.sql.includes('location LIKE') ? [{ id: '7', label: '图书馆三层自习室' }, { id: '8', label: '图书馆静音区' }] : []);
+  await assert.rejects(other.executor.execute({ domain: 'rooms', mode: 'list', filters: { keyword: '图书馆' } }, {}, 'e', signal()),
+    (error: unknown) => error instanceof QueryClarification && error.options.join(',') === '图书馆三层自习室（roomId=7）,图书馆静音区（roomId=8）');
   await assert.rejects(harness().executor.execute({ domain: 'audit', mode: 'list', filters: { keyword: 'missing' } }, {}, 'e', signal()), QueryClarification);
+});
+
+test('完整房间名称优先于地点模糊匹配，同名房间仍需选择', async () => {
+  const respond: Responder = (call) => call.sql.includes('location LIKE')
+    ? [{ id: '31', label: '图书馆静音区', exactName: 0 }, { id: '4', label: '图书馆三层自习室', exactName: 1 }]
+    : [aggregateRow()];
+  const { executor } = harness(respond);
+  const evidence = await executor.execute({ domain: 'slots', mode: 'list', filters: { keyword: '图书馆三层自习室' } }, {}, 'E1', signal());
+  assert.equal(evidence.query.filters.roomId, '4');
+  const duplicates = harness((call) => call.sql.includes('location LIKE')
+    ? [{ id: '4', label: '同名房间', exactName: 1 }, { id: '31', label: '同名房间', exactName: 1 }]
+    : []);
+  await assert.rejects(duplicates.executor.execute({ domain: 'rooms', mode: 'list', filters: { keyword: '同名房间' } }, {}, 'E1', signal()), QueryClarification);
 });
 
 test('full-set list facts and reusable source selection are independent of the 500-row display snapshot', async () => {
@@ -127,6 +141,17 @@ test('reservation metric expressions match settled semantics, not all-record den
   assert.match(calls[0]!.sql, /NULLIF\(SUM\(status IN \('checked_in', 'completed', 'no_show'\)\), 0\)/);
   assert.match(calls[0]!.sql, /NOT EXISTS \(SELECT 1 FROM check_ins ci/);
   assert.ok(Object.values(calls[0]!.options.replacements).includes('签到服务中断期间到期，不计违约'));
+});
+
+test('违约用户排名携带所有已读用户的当前限制证据，不额外截成个别用户', async () => {
+  const { executor, calls } = harness(() => [{ _fact_count: '2', _total: '1', groupKey: '169', groupLabel: '学生甲', accountStatus: 'disabled', restrictionUntil: '2026-12-07T00:15:00.000Z', restrictionActive: 1, count: '2', ranking: '1' }]);
+  const evidence = await executor.execute({ domain: 'violations', mode: 'aggregate', groupBy: 'user', filters: { status: 'active', role: 'student' } }, {}, 'E1', signal());
+  assert.equal(evidence.rows[0]!.groupLabel, '学生甲');
+  assert.equal(evidence.rows[0]!.restrictionActive, true);
+  assert.equal(values(evidence).row1_restrictionActive, true);
+  assert.match(calls[0]!.sql, /MAX\(`restrictionActive`\)/);
+  assert.match(calls[0]!.sql, /restriction_until.*> :q_cutoff/);
+  assert.doesNotMatch(calls[0]!.sql, /phone|student_no|password_hash/);
 });
 
 test('statistics reuses trend, sums full numerators/denominators before rates and exposes resource labels', async () => {
