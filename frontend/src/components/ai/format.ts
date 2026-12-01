@@ -51,6 +51,8 @@ const fieldLabels: Record<string, string> = {
   previewRows: '预览行数',
   rank: '排名',
   availableCount: '正常座位数',
+  bookableCount: '可预约座位数',
+  reservedCount: '预约占用座位数',
   maintenanceCount: '维修座位数',
   disabledCount: '停用座位数',
   total: '匹配总数',

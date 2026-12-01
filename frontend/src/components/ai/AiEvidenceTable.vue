@@ -24,6 +24,8 @@ const columns = computed(() => {
     }
     if (metric === 'count' && query.domain === 'seats')
       companions.count = ['availableCount', 'maintenanceCount', 'disabledCount']
+    if (query.domain === 'availability' && query.groupBy !== 'status')
+      companions[metric] = ['bookableCount', 'reservedCount', 'maintenanceCount', 'disabledCount']
     if (query.domain === 'violations' && query.groupBy === 'user')
       companions[metric] = ['accountStatus', 'restrictionActive', 'restrictionUntil']
     selected = [
