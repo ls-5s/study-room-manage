@@ -5,9 +5,15 @@ import {
   clampZoom,
   createLayoutElement,
   createLayoutElementFromDrag,
+  generateSeatGrid,
+  generateSeatGridInBounds,
+  generateTableGroupInBounds,
   isSeatInsideAisle,
   nextSeatNumber,
   pointerToSeatPosition,
+  seatDensity,
+  seatRotationForLayout,
+  zoomAroundPoint,
 } from '../src/utils/study-room-layout.ts'
 
 test('指针位置按底图实际显示区域换算成归一化坐标', () => {
@@ -130,4 +136,125 @@ test('线条类元素旋转角度吸附到十五度刻度', () => {
     'window-snap',
   )
   assert.equal(element.rotation, 0)
+})
+
+test('批量座位按行列间距生成并延续现有编号', () => {
+  const seats = generateSeatGrid(
+    { x: 0.2, y: 0.3 },
+    { rows: 2, columns: 3, rowGap: 0.08, columnGap: 0.05, prefix: 'S' },
+    ['S-01', 'S-02'],
+  )
+  assert.equal(seats.length, 6)
+  assert.deepEqual(
+    seats.map((seat) => [seat.seatNo, seat.positionX, seat.positionY]),
+    [
+      ['S-03', 0.2, 0.3],
+      ['S-04', 0.25, 0.3],
+      ['S-05', 0.3, 0.3],
+      ['S-06', 0.2, 0.38],
+      ['S-07', 0.25, 0.38],
+      ['S-08', 0.3, 0.38],
+    ],
+  )
+})
+
+test('框选区域批量排座会自动铺满边界并连续编号', () => {
+  const seats = generateSeatGridInBounds(
+    { x: 0.2, y: 0.2 },
+    { x: 0.5, y: 0.6 },
+    { rows: 2, columns: 3, prefix: 'S' },
+    ['S-01'],
+  )
+  assert.equal(seats.length, 6)
+  assert.deepEqual(
+    seats.map((seat) => [seat.positionX, seat.positionY]),
+    [
+      [0.2, 0.2],
+      [0.35, 0.2],
+      [0.5, 0.2],
+      [0.2, 0.6],
+      [0.35, 0.6],
+      [0.5, 0.6],
+    ],
+  )
+  assert.deepEqual(
+    seats.map((seat) => seat.seatNo),
+    ['S-02', 'S-03', 'S-04', 'S-05', 'S-06', 'S-07'],
+  )
+})
+
+test('座位数量进入紧凑和密集显示模式', () => {
+  assert.equal(seatDensity(40), 'regular')
+  assert.equal(seatDensity(41), 'compact')
+  assert.equal(seatDensity(80), 'compact')
+  assert.equal(seatDensity(81), 'dense')
+})
+
+test('缩放围绕指针位置并限制在可操作范围内', () => {
+  assert.deepEqual(zoomAroundPoint(1, 0.1, { x: 0.75, y: 0.25 }), {
+    zoom: 1.1,
+    anchor: { x: 0.75, y: 0.25 },
+  })
+  assert.equal(zoomAroundPoint(3, 0.1, { x: 0.5, y: 0.5 }).zoom, 3)
+  assert.equal(zoomAroundPoint(0.5, -0.1, { x: 0.5, y: 0.5 }).zoom, 0.5)
+})
+
+test('横向桌组一次生成桌子和两侧座位', () => {
+  const group = generateTableGroupInBounds(
+    { x: 0.2, y: 0.2 },
+    { x: 0.6, y: 0.5 },
+    { orientation: 'horizontal', seatsPerSide: 3, prefix: 'A' },
+    ['A-02'],
+    'table-group-1',
+  )
+  assert.equal(group.table.type, 'table')
+  assert.equal(group.table.width, 0.288)
+  assert.equal(group.table.height, 0.06)
+  assert.equal(group.seats.length, 6)
+  assert.deepEqual(
+    group.seats.map((seat) => seat.seatNo),
+    ['A-03', 'A-04', 'A-05', 'A-06', 'A-07', 'A-08'],
+  )
+  assert.ok(group.seats.slice(0, 3).every((seat) => seat.positionY < group.table.y))
+  assert.ok(group.seats.slice(3).every((seat) => seat.positionY > group.table.y))
+})
+
+test('竖向桌组沿桌子两侧生成且不超出归一化画布', () => {
+  const group = generateTableGroupInBounds(
+    { x: 0.74, y: 0.18 },
+    { x: 0.9, y: 0.5 },
+    { orientation: 'vertical', seatsPerSide: 3, prefix: 'B' },
+    [],
+    'table-group-2',
+  )
+  assert.equal(group.seats.length, 6)
+  assert.equal(group.table.height, 0.2304)
+  assert.ok(group.seats.slice(0, 3).every((seat) => seat.positionX < group.table.x))
+  assert.ok(group.seats.slice(3).every((seat) => seat.positionX > group.table.x))
+  assert.ok(
+    group.seats.every(
+      (seat) =>
+        seat.positionX >= 0.02 &&
+        seat.positionX <= 0.98 &&
+        seat.positionY >= 0.02 &&
+        seat.positionY <= 0.98,
+    ),
+  )
+})
+
+test('竖向长桌两侧的椅子朝向桌子', () => {
+  const elements = [
+    {
+      id: 'vertical-table',
+      type: 'table',
+      x: 0.5,
+      y: 0.5,
+      width: 0.05,
+      height: 0.16,
+      rotation: 0,
+      label: null,
+    },
+  ]
+  assert.equal(seatRotationForLayout({ x: 0.45, y: 0.5 }, elements), -90)
+  assert.equal(seatRotationForLayout({ x: 0.55, y: 0.5 }, elements), 90)
 })

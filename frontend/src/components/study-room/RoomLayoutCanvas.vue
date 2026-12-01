@@ -4,15 +4,21 @@ import type {
   LayoutDraftSeat,
   LayoutElementInput,
   LayoutElementType,
+  SeatBatchPlacement,
+  TableGroupPlacement,
 } from '../../types/study-room'
 import {
   createLayoutElementFromDrag,
+  generateTableGroupInBounds,
   isSeatInsideAisle,
   pointerToSeatPosition,
+  seatDensity,
+  seatRotationForLayout,
+  zoomAroundPoint,
 } from '../../utils/study-room-layout'
 import { staticSeatStatusLabels } from '../../utils/study-room'
 
-type ToolMode = 'select' | 'seat' | LayoutElementType
+type ToolMode = 'select' | 'seat' | 'batch' | 'table-group' | LayoutElementType
 type Selection = { kind: 'seat' | 'element'; id: string } | null
 
 const props = defineProps<{
@@ -21,6 +27,8 @@ const props = defineProps<{
   selected: Selection
   mode: ToolMode
   zoom: number
+  batchConfig: SeatBatchPlacement
+  tableGroupConfig: TableGroupPlacement
 }>()
 
 const emit = defineEmits<{
@@ -28,6 +36,11 @@ const emit = defineEmits<{
   'select-element': [element: LayoutElementInput | null]
   'add-seat': [position: { x: number; y: number }]
   'add-element': [element: LayoutElementInput]
+  'batch-area': [area: { start: { x: number; y: number }; end: { x: number; y: number } }]
+  'table-group-area': [area: {
+    start: { x: number; y: number }
+    end: { x: number; y: number }
+  }]
   'drag-start': []
   'move-seat': [payload: { id: string; position: { x: number; y: number } }]
   'move-element': [payload: { id: string; position: { x: number; y: number } }]
@@ -47,16 +60,37 @@ let drag:
   | undefined
 let suppressClick = false
 const drawing = ref<{
-  type: LayoutElementType
+  type: 'batch' | 'table-group' | LayoutElementType
   start: { x: number; y: number }
   end: { x: number; y: number }
 } | null>(null)
+let pendingZoomFocus:
+  | {
+      anchor: { x: number; y: number }
+      offsetX: number
+      offsetY: number
+    }
+  | undefined
 
 const ASPECT_RATIO = 1.6
-const fitWidth = computed(() => Math.max(320, viewportSize.width - 48))
-const fitHeight = computed(() => Math.max(240, viewportSize.height - 48))
+const fitWidth = computed(() => Math.max(320, viewportSize.width - 24))
+const fitHeight = computed(() => Math.max(240, viewportSize.height - 24))
 const baseScale = computed(() =>
   Math.max(0.2, Math.min(fitWidth.value / 1200, fitHeight.value / 900)),
+)
+const density = computed(() => seatDensity(props.seats.length))
+const zones = computed(() => props.elements.filter((element) => element.type === 'zone'))
+const seatRotations = computed(
+  () =>
+    new Map(
+      props.seats.map((seat) => [
+        seat.clientId,
+        seatRotationForLayout(
+          { x: seat.positionX, y: seat.positionY },
+          props.elements,
+        ),
+      ]),
+    ),
 )
 const stageStyle = computed(() => ({
   width: `${Math.round(1200 * baseScale.value * props.zoom)}px`,
@@ -65,15 +99,87 @@ const stageStyle = computed(() => ({
 }))
 const drawingPreview = computed(() =>
   drawing.value
-    ? createLayoutElementFromDrag(
-        drawing.value.type,
-        drawing.value.start,
-        drawing.value.end,
-        'drawing-preview',
-        ASPECT_RATIO,
-      )
+    ? drawing.value.type === 'batch' || drawing.value.type === 'table-group'
+      ? {
+          id: 'drawing-preview',
+          type: drawing.value.type,
+          x: (drawing.value.start.x + drawing.value.end.x) / 2,
+          y: (drawing.value.start.y + drawing.value.end.y) / 2,
+          width: Math.abs(drawing.value.end.x - drawing.value.start.x),
+          height: Math.abs(drawing.value.end.y - drawing.value.start.y),
+          rotation: 0,
+          label: null,
+        }
+      : createLayoutElementFromDrag(
+          drawing.value.type,
+          drawing.value.start,
+          drawing.value.end,
+          'drawing-preview',
+          ASPECT_RATIO,
+        )
     : null,
 )
+const batchGhostCells = computed(() => {
+  const current = drawing.value
+  if (!current || current.type !== 'batch') return []
+  const left = Math.min(current.start.x, current.end.x)
+  const right = Math.max(current.start.x, current.end.x)
+  const top = Math.min(current.start.y, current.end.y)
+  const bottom = Math.max(current.start.y, current.end.y)
+  const width = Math.max(0.004, right - left)
+  const height = Math.max(0.004, bottom - top)
+  const cells = []
+  for (let row = 0; row < props.batchConfig.rows; row += 1) {
+    for (let column = 0; column < props.batchConfig.columns; column += 1) {
+      const x =
+        left +
+        (props.batchConfig.columns === 1
+          ? width / 2
+          : (column / (props.batchConfig.columns - 1)) * width)
+      const y =
+        top +
+        (props.batchConfig.rows === 1 ? height / 2 : (row / (props.batchConfig.rows - 1)) * height)
+      cells.push({
+        id: `${row}-${column}`,
+        left: ((x - left) / width) * 100,
+        top: ((y - top) / height) * 100,
+        conflict: isSeatInsideAisle({ x, y }, props.elements),
+      })
+    }
+  }
+  return cells
+})
+const tableGroupPreview = computed(() => {
+  const current = drawing.value
+  if (!current || current.type !== 'table-group') return null
+  const left = Math.min(current.start.x, current.end.x)
+  const right = Math.max(current.start.x, current.end.x)
+  const top = Math.min(current.start.y, current.end.y)
+  const bottom = Math.max(current.start.y, current.end.y)
+  const width = Math.max(0.004, right - left)
+  const height = Math.max(0.004, bottom - top)
+  const group = generateTableGroupInBounds(
+    current.start,
+    current.end,
+    props.tableGroupConfig,
+    [],
+    'table-group-preview',
+  )
+  return {
+    table: {
+      left: ((group.table.x - left) / width) * 100,
+      top: ((group.table.y - top) / height) * 100,
+      width: (group.table.width / width) * 100,
+      height: (group.table.height / height) * 100,
+    },
+    seats: group.seats.map((seat, index) => ({
+      id: `preview-seat-${index}`,
+      left: ((seat.positionX - left) / width) * 100,
+      top: ((seat.positionY - top) / height) * 100,
+      conflict: isSeatInsideAisle({ x: seat.positionX, y: seat.positionY }, props.elements),
+    })),
+  }
+})
 const aisleConflictIds = computed(
   () =>
     new Set(
@@ -141,6 +247,14 @@ function finishDrawing() {
   drawing.value = null
   clearDrawingListeners()
   if (!current) return
+  if (current.type === 'batch') {
+    emit('batch-area', { start: current.start, end: current.end })
+    return
+  }
+  if (current.type === 'table-group') {
+    emit('table-group-area', { start: current.start, end: current.end })
+    return
+  }
   emit(
     'add-element',
     createLayoutElementFromDrag(
@@ -179,13 +293,11 @@ function startDrag(event: PointerEvent, kind: 'seat' | 'element', id: string) {
 function handleSeatPointerDown(event: PointerEvent, seat: LayoutDraftSeat) {
   event.stopPropagation()
   emit('select-seat', seat)
-  emit('select-element', null)
   startDrag(event, 'seat', seat.clientId)
 }
 
 function handleElementPointerDown(event: PointerEvent, element: LayoutElementInput) {
   event.stopPropagation()
-  emit('select-seat', null)
   emit('select-element', element)
   startDrag(event, 'element', element.id)
 }
@@ -204,7 +316,16 @@ function handleDragMove(event: PointerEvent) {
 function handleWheel(event: WheelEvent) {
   if (!event.ctrlKey) return
   event.preventDefault()
-  emit('zoom-delta', event.deltaY > 0 ? -0.1 : 0.1)
+  const viewportRect = viewport.value?.getBoundingClientRect()
+  const anchor = pointerPosition(event)
+  const result = zoomAroundPoint(props.zoom, event.deltaY > 0 ? -0.1 : 0.1, anchor)
+  if (result.zoom === props.zoom || !viewportRect) return
+  pendingZoomFocus = {
+    anchor: result.anchor,
+    offsetX: event.clientX - viewportRect.left,
+    offsetY: event.clientY - viewportRect.top,
+  }
+  emit('zoom-delta', result.zoom - props.zoom)
 }
 
 function endDrag() {
@@ -220,12 +341,10 @@ function endDrag() {
 function selectSeat(seat: LayoutDraftSeat) {
   if (suppressClick) return
   emit('select-seat', seat)
-  emit('select-element', null)
 }
 
 function selectElement(element: LayoutElementInput) {
   if (suppressClick) return
-  emit('select-seat', null)
   emit('select-element', element)
 }
 
@@ -246,12 +365,32 @@ watch(
   async (next, previous) => {
     const element = viewport.value
     if (!element || !previous || next === previous) return
-    const ratio = next / previous
-    const centerX = element.scrollLeft + element.clientWidth / 2
-    const centerY = element.scrollTop + element.clientHeight / 2
+    const viewportRect = element.getBoundingClientRect()
+    const stageRect = stage.value?.getBoundingClientRect()
+    const focus =
+      pendingZoomFocus ??
+      (stageRect
+        ? {
+            anchor: pointerToSeatPosition(stageRect, {
+              clientX: viewportRect.left + viewportRect.width / 2,
+              clientY: viewportRect.top + viewportRect.height / 2,
+            }),
+            offsetX: viewportRect.width / 2,
+            offsetY: viewportRect.height / 2,
+          }
+        : undefined)
+    pendingZoomFocus = undefined
+    if (!focus) return
     await nextTick()
-    element.scrollLeft = Math.max(0, centerX * ratio - element.clientWidth / 2)
-    element.scrollTop = Math.max(0, centerY * ratio - element.clientHeight / 2)
+    const nextStageRect = stage.value?.getBoundingClientRect()
+    const nextViewportRect = element.getBoundingClientRect()
+    if (!nextStageRect) return
+    const targetX =
+      nextStageRect.left - nextViewportRect.left + focus.anchor.x * nextStageRect.width
+    const targetY =
+      nextStageRect.top - nextViewportRect.top + focus.anchor.y * nextStageRect.height
+    element.scrollLeft += targetX - focus.offsetX
+    element.scrollTop += targetY - focus.offsetY
   },
 )
 
@@ -285,7 +424,7 @@ watch(
     <div
       ref="stage"
       class="layout-stage"
-      :class="`is-${mode}`"
+      :class="[`is-${mode}`, `is-${density}`, { 'is-zoomed': zoom >= 1.5 }]"
       :style="stageStyle"
       @pointerdown="handleStagePointerDown"
     >
@@ -306,7 +445,37 @@ watch(
           height: `${drawingPreview.height * 100}%`,
           transform: `translate(-50%, -50%) rotate(${drawingPreview.rotation}deg)`,
         }"
-      />
+      >
+        <span v-if="drawingPreview.type === 'batch'" class="batch-preview-label">
+          {{ batchConfig.rows }} × {{ batchConfig.columns }}
+          <small>{{ batchConfig.rows * batchConfig.columns }} 个座位</small>
+        </span>
+        <span
+          v-for="cell in batchGhostCells"
+          :key="cell.id"
+          class="batch-ghost-seat"
+          :class="{ conflict: cell.conflict }"
+          :style="{ left: `${cell.left}%`, top: `${cell.top}%` }"
+        />
+        <template v-if="tableGroupPreview">
+          <span
+            class="table-group-ghost-table"
+            :style="{
+              left: `${tableGroupPreview.table.left}%`,
+              top: `${tableGroupPreview.table.top}%`,
+              width: `${tableGroupPreview.table.width}%`,
+              height: `${tableGroupPreview.table.height}%`,
+            }"
+          />
+          <span
+            v-for="seat in tableGroupPreview.seats"
+            :key="seat.id"
+            class="batch-ghost-seat"
+            :class="{ conflict: seat.conflict }"
+            :style="{ left: `${seat.left}%`, top: `${seat.top}%` }"
+          />
+        </template>
+      </div>
 
       <button
         v-for="element in elements"
@@ -333,6 +502,18 @@ watch(
         <span v-if="element.type !== 'wall'" class="element-label">{{ elementLabel(element) }}</span>
       </button>
 
+      <span
+        v-for="zone in zones"
+        :key="`caption-${zone.id}`"
+        class="zone-caption"
+        :style="{
+          left: `${zone.x * 100}%`,
+          top: `${(zone.y - zone.height / 2 + 0.022) * 100}%`,
+        }"
+      >
+        {{ zone.label || '区域' }}
+      </span>
+
       <button
         v-for="seat in seats"
         :key="seat.clientId"
@@ -346,7 +527,11 @@ watch(
             'in-aisle': aisleConflictIds.has(seat.clientId),
           },
         ]"
-        :style="{ left: `${seat.positionX * 100}%`, top: `${seat.positionY * 100}%` }"
+        :style="{
+          left: `${seat.positionX * 100}%`,
+          top: `${seat.positionY * 100}%`,
+          '--seat-rotation': `${seatRotations.get(seat.clientId) ?? 0}deg`,
+        }"
         :aria-label="`${seat.seatNo}，${staticSeatStatusLabels[seat.status]}${aisleConflictIds.has(seat.clientId) ? '，位于过道内' : ''}`"
         :title="
           aisleConflictIds.has(seat.clientId)
@@ -383,7 +568,7 @@ watch(
 
 .layout-stage {
   position: relative;
-  margin: 20px auto;
+  margin: 12px auto;
   overflow: hidden;
   border: 1px solid var(--border-strong);
   border-radius: 14px;
@@ -416,11 +601,7 @@ watch(
   pointer-events: none;
 }
 
-.layout-stage.is-seat,
-.layout-stage.is-wall,
-.layout-stage.is-door,
-.layout-stage.is-window,
-.layout-stage.is-label {
+.layout-stage:not(.is-select) {
   cursor: crosshair;
 }
 
@@ -488,8 +669,63 @@ watch(
 
 .drawing-preview {
   z-index: 2;
+  overflow: visible;
   opacity: 0.72;
   pointer-events: none;
+}
+
+.drawing-preview.element-batch,
+.drawing-preview.element-table-group {
+  border: 2px dashed var(--accent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent-50) 72%, transparent);
+}
+
+.batch-preview-label {
+  position: absolute;
+  top: -32px;
+  left: 50%;
+  display: grid;
+  min-width: max-content;
+  place-items: center;
+  gap: 1px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  color: white;
+  background: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  transform: translateX(-50%);
+}
+
+.batch-preview-label small {
+  font-size: 8px;
+  font-weight: 500;
+  opacity: 0.82;
+}
+
+.batch-ghost-seat {
+  position: absolute;
+  width: 13px;
+  height: 14px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 70%, #28464f);
+  border-radius: 4px 4px 3px 3px;
+  background: rgb(255 255 255 / 78%);
+  transform: translate(-50%, -50%) rotate(var(--seat-rotation, 0deg));
+}
+
+.batch-ghost-seat.conflict {
+  border-color: var(--status-bad);
+  background: var(--status-bad-tint);
+}
+
+.table-group-ghost-table {
+  position: absolute;
+  border: 2px solid #9b7b56;
+  border-radius: 7px;
+  background: #fbf6ed;
+  transform: translate(-50%, -50%);
 }
 
 .layout-element:active {
@@ -629,6 +865,16 @@ watch(
 
 .element-label {
   padding: 3px 5px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.layout-element.element-zone .element-label,
+.layout-element.element-aisle .element-label,
+.layout-element:hover .element-label,
+.layout-element:focus-visible .element-label,
+.layout-element.selected .element-label {
+  opacity: 1;
 }
 
 .element-wall .element-label {
@@ -647,16 +893,30 @@ watch(
 }
 
 .element-zone .element-label {
-  top: 8px;
-  left: 10px;
-  border-style: dashed;
-  background: rgb(247 250 247 / 88%);
+  display: none;
 }
 
 .element-aisle .element-label {
   border-style: dashed;
   color: #505954;
   background: rgb(249 250 247 / 96%);
+}
+
+.zone-caption {
+  position: absolute;
+  z-index: 6;
+  padding: 3px 7px;
+  border: 1px dashed #5f7a69;
+  border-radius: 6px;
+  color: #365843;
+  background: rgb(247 250 247 / 96%);
+  box-shadow: 0 2px 7px rgb(0 0 0 / 8%);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.1;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
 }
 
 .element-board .element-label,
@@ -667,9 +927,9 @@ watch(
 }
 
 .layout-seat {
-  --seat-fill: #e8e9e9;
-  --seat-border: #c9cdcc;
-  --seat-back: #d4d6d5;
+  --seat-fill: #edf0ee;
+  --seat-border: #929e9b;
+  --seat-back: #b8c1bf;
   position: absolute;
   z-index: 3;
   width: 46px;
@@ -679,6 +939,16 @@ watch(
   background: transparent;
   cursor: grab;
   transform: translate(-50%, -50%);
+}
+
+.layout-stage.is-compact .layout-seat {
+  width: 38px;
+  height: 44px;
+}
+
+.layout-stage.is-dense .layout-seat {
+  width: 24px;
+  height: 30px;
 }
 
 .layout-seat:active {
@@ -734,6 +1004,26 @@ watch(
   line-height: 1;
   white-space: nowrap;
   transform: translateX(-50%);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+
+.layout-stage.is-compact .seat-label,
+.layout-stage.is-dense .seat-label {
+  opacity: 0;
+  transform: translate(-50%, 4px);
+}
+
+.layout-stage.is-compact .layout-seat:hover .seat-label,
+.layout-stage.is-compact .layout-seat:focus-visible .seat-label,
+.layout-stage.is-compact .layout-seat.selected .seat-label,
+.layout-stage.is-dense .layout-seat:hover .seat-label,
+.layout-stage.is-dense .layout-seat:focus-visible .seat-label,
+.layout-stage.is-dense .layout-seat.selected .seat-label,
+.layout-stage.is-zoomed .seat-label {
+  opacity: 1;
+  transform: translateX(-50%);
 }
 
 .layout-seat:hover .seat-cushion,
@@ -776,9 +1066,9 @@ watch(
 }
 
 .layout-seat.status-available {
-  --seat-fill: #e9eae9;
-  --seat-border: #c8ccca;
-  --seat-back: #d5d7d6;
+  --seat-fill: #edf0ee;
+  --seat-border: #929e9b;
+  --seat-back: #b8c1bf;
 }
 
 .layout-seat.status-maintenance {
@@ -797,13 +1087,13 @@ watch(
 
 @media (max-width: 900px) {
   .layout-stage {
-    margin: 12px auto;
+    margin: 8px auto;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .layout-seat:hover:not(:active) {
-    transform: translate(-50%, calc(-50% - 1px));
+    transform: translate(-50%, calc(-50% - 1px)) rotate(var(--seat-rotation, 0deg));
   }
 }
 </style>

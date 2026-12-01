@@ -11,6 +11,7 @@ defineProps<{
     | 'board'
     | 'service'
     | 'table'
+    | 'table-group'
     | 'shelf'
 }>()
 </script>
@@ -41,8 +42,8 @@ defineProps<{
       <circle cx="12" cy="13" r=".9" fill="currentColor" stroke="none" />
     </template>
     <template v-else-if="type === 'window'">
-      <rect x="3" y="5" width="18" height="14" rx="1.5" />
-      <path d="M12 5v14M3 12h18" />
+      <path d="M3 6h18M3 10h18M5 6v14M19 6v14M3 18h18" />
+      <path d="M9 6v14M15 6v14" opacity=".55" />
     </template>
     <template v-else-if="type === 'label'">
       <path d="M4 7a2 2 0 0 1 2-2h8l6 6v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" />
@@ -61,12 +62,17 @@ defineProps<{
       <path d="M8 20h8M12 16v4M6 13h12" />
     </template>
     <template v-else-if="type === 'table'">
-      <rect x="3" y="7" width="18" height="10" rx="3" />
-      <path d="M7 10h10M7 14h10M5 19v-2M19 19v-2" />
+      <rect x="3" y="6" width="18" height="11" rx="2.5" />
+      <path d="M6 9h12M6 13h12M5 20v-3M9 20v-3M15 20v-3M19 20v-3" />
+    </template>
+    <template v-else-if="type === 'table-group'">
+      <rect x="5" y="9" width="14" height="6" rx="1.5" />
+      <path d="M7 5h3v4H7zM14 5h3v4h-3zM7 15h3v4H7zM14 15h3v4h-3z" />
     </template>
     <template v-else-if="type === 'shelf'">
       <rect x="3" y="4" width="18" height="16" rx="1.5" />
-      <path d="M9 4v16M15 4v16M4 12h16M6 7h1M11 7h2M17 7h1M6 16h1M11 16h2M17 16h1" />
+      <path d="M8 4v16M16 4v16M4 12h16" />
+      <path d="M5 6v4M6.5 6v4M10 6v4M12 6v4M17 6v4M19 6v4M5 14v4M7 14v4M10 14v4M12 14v4M17 14v4M19 14v4" />
     </template>
     <template v-else>
       <path d="M4 8h16v9H4zM7 8V5h10v3" />

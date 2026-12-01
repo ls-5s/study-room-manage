@@ -4,6 +4,20 @@ export type StudyRoomStatus = 'open' | 'closed' | 'disabled'
 export type TimeSlotStatus = 'active' | 'inactive'
 export type SeatStaticStatus = 'available' | 'maintenance' | 'disabled'
 export type SeatMapStatus = SeatStaticStatus | 'reserved'
+export type SeatDensity = 'regular' | 'compact' | 'dense'
+export type TableOrientation = 'horizontal' | 'vertical'
+
+export interface SeatBatchPlacement {
+  rows: number
+  columns: number
+  prefix: string
+}
+
+export interface TableGroupPlacement {
+  orientation: TableOrientation
+  seatsPerSide: number
+  prefix: string
+}
 
 export interface RoomGrid {
   rows: number

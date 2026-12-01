@@ -7,6 +7,8 @@ import {
   Delete,
   Expand,
   Fold,
+  FullScreen,
+  Grid,
   RefreshLeft,
   RefreshRight,
   ZoomIn,
@@ -25,6 +27,8 @@ import { onBeforeRouteLeave, RouterLink, useRoute } from 'vue-router'
 import { getAdminStudyRoom, saveRoomLayout } from '../../api/admin-room'
 import LayoutToolIcon from '../../components/study-room/LayoutToolIcon.vue'
 import RoomLayoutCanvas from '../../components/study-room/RoomLayoutCanvas.vue'
+import LayoutSeatBatchDialog from '../../components/study-room/LayoutSeatBatchDialog.vue'
+import SeatTableGroupDialog from '../../components/study-room/SeatTableGroupDialog.vue'
 import type {
   AdminStudyRoomDetail,
   LayoutDraftSeat,
@@ -32,18 +36,22 @@ import type {
   LayoutElementType,
   LayoutSeatInput,
   Seat,
+  SeatBatchPlacement,
   SeatStaticStatus,
+  TableGroupPlacement,
 } from '../../types/study-room'
 import {
   clampSeatPosition,
   clampZoom,
+  generateSeatGridInBounds,
+  generateTableGroupInBounds,
   isSeatInsideAisle,
   nextSeatNumber,
 } from '../../utils/study-room-layout'
 import { roomStatusLabels, roomStatusTagType, staticSeatStatusLabels } from '../../utils/study-room'
 import { RequestError } from '../../utils/request'
 
-type ToolMode = 'select' | 'seat' | LayoutElementType
+type ToolMode = 'select' | 'seat' | 'batch' | 'table-group' | LayoutElementType
 type SelectedItem = { kind: 'seat' | 'element'; id: string } | null
 
 interface EditorSnapshot {
@@ -75,7 +83,15 @@ const restoreIds = shallowRef<string[]>([])
 const selected = shallowRef<SelectedItem>(null)
 const mode = ref<ToolMode>('select')
 const inspectorTab = ref<'properties' | 'archive'>('properties')
-const inspectorOpen = ref(true)
+const inspectorOpen = ref(window.innerWidth > 900)
+const batchDialogOpen = ref(false)
+const tableGroupDialogOpen = ref(false)
+const batchConfig = shallowRef<SeatBatchPlacement>({ rows: 4, columns: 6, prefix: 'S' })
+const tableGroupConfig = shallowRef<TableGroupPlacement>({
+  orientation: 'horizontal',
+  seatsPerSide: 3,
+  prefix: 'T',
+})
 const zoom = ref(1)
 const loading = shallowRef(true)
 const saving = shallowRef(false)
@@ -256,6 +272,86 @@ function addSeat(position: { x: number; y: number }) {
   selected.value = { kind: 'seat', id: clientId }
   inspectorTab.value = 'properties'
   inspectorOpen.value = true
+}
+
+function configureBatch(config: SeatBatchPlacement) {
+  batchConfig.value = config
+  batchDialogOpen.value = false
+  changeMode('batch')
+}
+
+function configureTableGroup(config: TableGroupPlacement) {
+  tableGroupConfig.value = config
+  tableGroupDialogOpen.value = false
+  changeMode('table-group')
+}
+
+function addSeatBatch(area: {
+  start: { x: number; y: number }
+  end: { x: number; y: number }
+}) {
+  const generated = generateSeatGridInBounds(
+    area.start,
+    area.end,
+    batchConfig.value,
+    seats.value.map((seat) => seat.seatNo),
+  )
+  const conflicts = generated.filter((seat) =>
+    isSeatInsideAisle({ x: seat.positionX, y: seat.positionY }, elements.value),
+  )
+  if (conflicts.length > 0) {
+    ElMessage.warning(`有 ${conflicts.length} 个座位落入过道，请重新框选`)
+    return
+  }
+  if (seats.value.length + generated.length > 500) {
+    ElMessage.warning('单个自习室最多保存 500 个座位')
+    return
+  }
+  rememberState()
+  const timestamp = Date.now()
+  const nextSeats = generated.map((seat, index) => ({
+    ...seat,
+    clientId: `new-${timestamp}-${temporarySequence++}-${index}`,
+  }))
+  seats.value = [...seats.value, ...nextSeats]
+  selected.value = null
+  ElMessage.success(`已批量生成 ${nextSeats.length} 个座位，可继续框选下一组`)
+}
+
+function addTableGroup(area: {
+  start: { x: number; y: number }
+  end: { x: number; y: number }
+}) {
+  const generated = generateTableGroupInBounds(
+    area.start,
+    area.end,
+    tableGroupConfig.value,
+    seats.value.map((seat) => seat.seatNo),
+    `table-${Date.now()}-${temporarySequence++}`,
+  )
+  const conflicts = generated.seats.filter((seat) =>
+    isSeatInsideAisle({ x: seat.positionX, y: seat.positionY }, elements.value),
+  )
+  if (conflicts.length > 0) {
+    ElMessage.warning(`有 ${conflicts.length} 个座位落入过道，请重新框选桌组`)
+    return
+  }
+  if (seats.value.length + generated.seats.length > 500) {
+    ElMessage.warning('单个自习室最多保存 500 个座位')
+    return
+  }
+  rememberState()
+  const timestamp = Date.now()
+  const nextSeats = generated.seats.map((seat, index) => ({
+    ...seat,
+    clientId: `new-${timestamp}-${temporarySequence++}-${index}`,
+  }))
+  elements.value = [...elements.value, generated.table]
+  seats.value = [...seats.value, ...nextSeats]
+  selected.value = { kind: 'element', id: generated.table.id }
+  inspectorTab.value = 'properties'
+  inspectorOpen.value = true
+  ElMessage.success(`已生成桌组：1 张桌子、${nextSeats.length} 个座位`)
 }
 
 function addElement(element: LayoutElementInput) {
@@ -563,6 +659,11 @@ function onKeydown(event: KeyboardEvent) {
     zoom.value = 1
     return
   }
+  if (!editing && event.key === 'Escape') {
+    event.preventDefault()
+    changeMode('select')
+    return
+  }
   if (editing || !selected.value) return
   if (command && event.key.toLowerCase() === 'd') {
     event.preventDefault()
@@ -723,6 +824,15 @@ watch(
           <div class="tool-group compact">
             <button
               type="button"
+              class="icon-tool"
+              aria-label="适应页面"
+              title="适应页面 (0)"
+              @click="zoom = 1"
+            >
+              <el-icon><FullScreen /></el-icon>
+            </button>
+            <button
+              type="button"
               class="icon-tool zoom-action"
               aria-label="缩小画布"
               title="缩小画布 (-)"
@@ -734,7 +844,7 @@ watch(
             <button
               type="button"
               class="zoom-value"
-              title="恢复适配视图 (0)"
+              title="恢复 100% 缩放"
               @click="zoom = 1"
             >
               {{ Math.round(zoom * 100) }}%
@@ -756,7 +866,11 @@ watch(
                 ? '拖动物件定位，右侧精确调整'
                 : mode === 'seat'
                   ? '在画布空位点击添加座位'
-                  : `在画布上拖拽绘制${elementNames[mode]}`
+                  : mode === 'batch'
+                    ? `拖拽区域批量生成 ${batchConfig.rows} × ${batchConfig.columns} 个座位`
+                    : mode === 'table-group'
+                      ? `拖拽放置${tableGroupConfig.orientation === 'horizontal' ? '横向' : '纵向'}桌组，每侧 ${tableGroupConfig.seatsPerSide} 座`
+                      : `在画布上拖拽绘制${elementNames[mode]}`
             }}
           </p>
         </div>
@@ -784,6 +898,28 @@ watch(
             >
               <LayoutToolIcon type="seat" />
               <span>座位</span>
+            </button>
+            <button
+              type="button"
+              class="tool-button tool-batch"
+              :class="{ active: mode === 'batch' }"
+              :aria-pressed="mode === 'batch'"
+              title="设置行列后框选区域批量生成座位"
+              @click="batchDialogOpen = true"
+            >
+              <el-icon><Grid /></el-icon>
+              <span>批量</span>
+            </button>
+            <button
+              type="button"
+              class="tool-button tool-table-group"
+              :class="{ active: mode === 'table-group' }"
+              :aria-pressed="mode === 'table-group'"
+              title="框选生成阅览桌和两侧座位"
+              @click="tableGroupDialogOpen = true"
+            >
+              <LayoutToolIcon type="table-group" />
+              <span>桌组</span>
             </button>
             <p class="tool-section-label">家具</p>
             <button
@@ -907,10 +1043,14 @@ watch(
               :selected="selected"
               :mode="mode"
               :zoom="zoom"
+              :batch-config="batchConfig"
+              :table-group-config="tableGroupConfig"
               @select-seat="selectSeat"
               @select-element="selectElement"
               @add-seat="addSeat"
               @add-element="addElement"
+              @batch-area="addSeatBatch"
+              @table-group-area="addTableGroup"
               @drag-start="beginDrag"
               @move-seat="moveSeat"
               @move-element="moveElement"
@@ -1175,6 +1315,8 @@ watch(
         </div>
       </template>
     </div>
+    <LayoutSeatBatchDialog v-model="batchDialogOpen" @apply="configureBatch" />
+    <SeatTableGroupDialog v-model="tableGroupDialogOpen" @apply="configureTableGroup" />
   </section>
 </template>
 
@@ -1483,6 +1625,11 @@ watch(
   --tool-tint: #f8f1e7;
 }
 
+.tool-table-group {
+  --tool-color: #84603c;
+  --tool-tint: #f7ede1;
+}
+
 .tool-shelf {
   --tool-color: #70553d;
   --tool-tint: #f4ede3;
@@ -1538,12 +1685,12 @@ watch(
 .editor-body {
   display: grid;
   min-height: 0;
-  grid-template-columns: 84px minmax(0, 1fr) 320px;
+  grid-template-columns: 76px minmax(0, 1fr) 300px;
   transition: grid-template-columns 240ms var(--ease-out);
 }
 
 .editor-body.inspector-collapsed {
-  grid-template-columns: 84px minmax(0, 1fr) 0;
+  grid-template-columns: 76px minmax(0, 1fr) 0;
 }
 
 .canvas-area {
@@ -1554,7 +1701,7 @@ watch(
 }
 
 .canvas-area :deep(.canvas-viewport) {
-  height: calc(100% - 44px);
+  height: calc(100% - 38px);
 }
 
 .canvas-status {
@@ -1587,6 +1734,8 @@ watch(
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .canvas-status i {
@@ -1941,13 +2090,13 @@ watch(
   }
 
   .editor-body {
-    grid-template-columns: 84px minmax(0, 1fr);
+    grid-template-columns: 76px minmax(0, 1fr);
     grid-template-rows: minmax(420px, 62vh) auto;
     overflow: auto;
   }
 
   .editor-body.inspector-collapsed {
-    grid-template-columns: 84px minmax(0, 1fr);
+    grid-template-columns: 76px minmax(0, 1fr);
   }
 
   .tool-rail {

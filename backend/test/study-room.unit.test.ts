@@ -16,6 +16,7 @@ import {
   normalizeSeatPosition,
   seedSeatPosition,
 } from '../src/lib/study-room-layout.js';
+import { createLibraryStudyRoomLayout } from '../src/lib/library-study-room-layout.js';
 import { resolveSeatAvailability } from '../src/services/study-room.service.js';
 
 test('上海业务日期在 UTC 日期边界仍然正确', () => {
@@ -168,5 +169,45 @@ test('过道区域能判断座位是否侵入并支持旋转矩形', () => {
   assert.equal(
     layoutElementContainsPoint({ ...aisle, rotation: 90 }, { x: 0.55, y: 0.65 }),
     true,
+  );
+});
+
+test('图书馆示例包含 108 个座位、19 张桌子和真实分区', () => {
+  const layout = createLibraryStudyRoomLayout();
+  assert.equal(layout.seats.length, 108);
+  assert.equal(layout.elements.length, 43);
+  assert.equal(layout.elements.filter((element) => element.type === 'table').length, 19);
+  assert.equal(layout.elements.filter((element) => element.type === 'zone').length, 6);
+  assert.equal(layout.elements.filter((element) => element.type === 'aisle').length, 3);
+  assert.equal(layout.seats.filter((seat) => seat.seatPrefix === 'AD').length, 24);
+  assert.equal(layout.seats.filter((seat) => seat.seatPrefix === 'QZ').length, 36);
+  assert.equal(layout.seats.filter((seat) => seat.seatPrefix === 'GR').length, 18);
+  assert.equal(layout.seats.filter((seat) => seat.seatPrefix === 'CH').length, 12);
+  assert.equal(layout.seats.filter((seat) => seat.seatPrefix === 'PJ').length, 18);
+  assert.equal(new Set(layout.seats.map((seat) => seat.seatNo)).size, 108);
+});
+
+test('图书馆示例座位不会落入过道', () => {
+  const layout = createLibraryStudyRoomLayout();
+  const aisles = layout.elements.filter((element) => element.type === 'aisle');
+  const conflicts = layout.seats.filter((seat) =>
+    aisles.some((aisle) =>
+      layoutElementContainsPoint(aisle, { x: seat.positionX, y: seat.positionY }, 0.006),
+    ),
+  );
+  assert.deepEqual(conflicts, []);
+});
+
+test('图书馆示例座位全部位于墙体内侧', () => {
+  const layout = createLibraryStudyRoomLayout();
+  assert.deepEqual(
+    layout.seats.filter(
+      (seat) =>
+        seat.positionX < 0.04 ||
+        seat.positionX > 0.96 ||
+        seat.positionY < 0.04 ||
+        seat.positionY > 0.96,
+    ),
+    [],
   );
 });

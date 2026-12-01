@@ -1,3 +1,10 @@
+import type {
+  LayoutElementInput,
+  LayoutElementType,
+  SeatDensity,
+  TableGroupPlacement,
+} from '../types/study-room'
+
 export interface SeatPosition {
   x: number
   y: number
@@ -10,9 +17,42 @@ export interface LayoutRectangle {
   height: number
 }
 
+export interface SeatGridOptions {
+  rows: number
+  columns: number
+  rowGap: number
+  columnGap: number
+  prefix: string
+}
+
+export interface GeneratedSeat {
+  seatNo: string
+  positionX: number
+  positionY: number
+  status: 'available'
+  remark: null
+}
+
 export function clampZoom(value: number): number {
   if (!Number.isFinite(value)) return 1
   return Math.round(Math.min(3, Math.max(0.5, value)) * 10) / 10
+}
+
+export function seatDensity(count: number): SeatDensity {
+  if (count > 80) return 'dense'
+  if (count > 40) return 'compact'
+  return 'regular'
+}
+
+export function zoomAroundPoint(
+  currentZoom: number,
+  delta: number,
+  pointer: SeatPosition,
+): { zoom: number; anchor: SeatPosition } {
+  return {
+    zoom: clampZoom(currentZoom + delta),
+    anchor: clampSeatPosition(pointer),
+  }
 }
 
 function roundPosition(value: number): number {
@@ -59,7 +99,126 @@ export function nextSeatNumber(seatNumbers: readonly string[], prefix = 'S'): st
   }
   return `${prefix}-${String(maximum + 1).padStart(2, '0')}`
 }
-import type { LayoutElementInput, LayoutElementType } from '../types/study-room'
+
+export function generateSeatGrid(
+  origin: SeatPosition,
+  options: SeatGridOptions,
+  existingNumbers: readonly string[],
+): GeneratedSeat[] {
+  const firstNumber = Number(nextSeatNumber(existingNumbers, options.prefix).slice(options.prefix.length + 1))
+  const seats = []
+  for (let row = 0; row < options.rows; row += 1) {
+    for (let column = 0; column < options.columns; column += 1) {
+      const position = clampSeatPosition({
+        x: origin.x + column * options.columnGap,
+        y: origin.y + row * options.rowGap,
+      })
+      seats.push({
+        seatNo: `${options.prefix}-${String(firstNumber + seats.length).padStart(2, '0')}`,
+        positionX: position.x,
+        positionY: position.y,
+        status: 'available' as const,
+        remark: null,
+      })
+    }
+  }
+  return seats
+}
+
+export function generateSeatGridInBounds(
+  first: SeatPosition,
+  second: SeatPosition,
+  options: Pick<SeatGridOptions, 'rows' | 'columns' | 'prefix'>,
+  existingNumbers: readonly string[],
+) {
+  const left = Math.min(first.x, second.x)
+  const right = Math.max(first.x, second.x)
+  const top = Math.min(first.y, second.y)
+  const bottom = Math.max(first.y, second.y)
+  return generateSeatGrid(
+    { x: left, y: top },
+    {
+      ...options,
+      columnGap: options.columns > 1 ? (right - left) / (options.columns - 1) : 0,
+      rowGap: options.rows > 1 ? (bottom - top) / (options.rows - 1) : 0,
+    },
+    existingNumbers,
+  )
+}
+
+export function generateTableGroupInBounds(
+  first: SeatPosition,
+  second: SeatPosition,
+  options: TableGroupPlacement,
+  existingNumbers: readonly string[],
+  tableId: string,
+): { table: LayoutElementInput; seats: GeneratedSeat[] } {
+  const left = Math.min(first.x, second.x)
+  const right = Math.max(first.x, second.x)
+  const top = Math.min(first.y, second.y)
+  const bottom = Math.max(first.y, second.y)
+  const width = Math.max(0.004, right - left)
+  const height = Math.max(0.004, bottom - top)
+  const center = { x: (left + right) / 2, y: (top + bottom) / 2 }
+  const seatsPerSide = Math.max(1, Math.min(6, Math.round(options.seatsPerSide)))
+  const horizontal = options.orientation === 'horizontal'
+  const tableWidth = horizontal
+    ? Math.max(0.04, width * 0.72)
+    : Math.max(0.035, Math.min(0.075, width * 0.38))
+  const tableHeight = horizontal
+    ? Math.max(0.025, Math.min(0.07, height * 0.2))
+    : Math.max(0.04, height * 0.72)
+  const seatOffset = horizontal
+    ? Math.max(0.024, Math.min(0.045, (height - tableHeight) / 2 - 0.006))
+    : Math.max(0.024, Math.min(0.045, (width - tableWidth) / 2 - 0.006))
+  const firstNumber = Number(
+    nextSeatNumber(existingNumbers, options.prefix).slice(options.prefix.length + 1),
+  )
+  const seats: GeneratedSeat[] = []
+  const sides = horizontal
+    ? [
+        { x: 0, y: -seatOffset },
+        { x: 0, y: seatOffset },
+      ]
+    : [
+        { x: -seatOffset, y: 0 },
+        { x: seatOffset, y: 0 },
+      ]
+
+  for (const side of sides) {
+    for (let index = 0; index < seatsPerSide; index += 1) {
+      const spread =
+        seatsPerSide === 1
+          ? 0
+          : ((index + 0.5) / seatsPerSide - 0.5) * (horizontal ? tableWidth : tableHeight)
+      const position = clampSeatPosition({
+        x: center.x + side.x + (horizontal ? spread : 0),
+        y: center.y + side.y + (horizontal ? 0 : spread),
+      })
+      seats.push({
+        seatNo: `${options.prefix}-${String(firstNumber + seats.length).padStart(2, '0')}`,
+        positionX: position.x,
+        positionY: position.y,
+        status: 'available',
+        remark: null,
+      })
+    }
+  }
+
+  return {
+    table: {
+      id: tableId,
+      type: 'table',
+      x: roundPosition(center.x),
+      y: roundPosition(center.y),
+      width: roundPosition(tableWidth),
+      height: roundPosition(tableHeight),
+      rotation: 0,
+      label: null,
+    },
+    seats,
+  }
+}
 
 
 export function createLayoutElement(
@@ -162,4 +321,25 @@ export function isSeatInsideAisle(
   return elements.some(
     (element) => element.type === 'aisle' && elementContainsPoint(element, position),
   )
+}
+
+export function seatRotationForLayout(
+  position: SeatPosition,
+  elements: readonly LayoutElementInput[],
+): number {
+  let nearest: LayoutElementInput | null = null
+  let nearestDistance = Number.POSITIVE_INFINITY
+  for (const element of elements) {
+    if (element.type !== 'table') continue
+    const dx = Math.abs(position.x - element.x) * 1.6
+    const dy = Math.abs(position.y - element.y)
+    if (dx > element.width * 0.8 + 0.07 || dy > element.height * 0.8 + 0.07) continue
+    const distance = Math.hypot(dx, dy)
+    if (distance < nearestDistance) {
+      nearest = element
+      nearestDistance = distance
+    }
+  }
+  if (!nearest || nearest.height <= nearest.width) return 0
+  return position.x < nearest.x ? -90 : 90
 }

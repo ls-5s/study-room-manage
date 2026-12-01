@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { LayoutElementInput, SeatMapSeat } from '../../types/study-room'
+import { seatDensity, seatRotationForLayout } from '../../utils/study-room-layout'
 import { seatStatusLabels } from '../../utils/study-room'
 
-defineProps<{
+const props = defineProps<{
   elements: LayoutElementInput[]
   seats: SeatMapSeat[]
   selectedId: string
@@ -28,11 +30,26 @@ const elementLabels: Record<LayoutElementInput['type'], string> = {
 function isSelectable(seat: SeatMapSeat) {
   return seat.status === 'available'
 }
+
+const density = computed(() => seatDensity(props.seats.length))
+const zones = computed(() => props.elements.filter((element) => element.type === 'zone'))
+const seatRotations = computed(
+  () =>
+    new Map(
+      props.seats.map((seat) => [
+        seat.id,
+        seatRotationForLayout(
+          { x: seat.positionX, y: seat.positionY },
+          props.elements,
+        ),
+      ]),
+    ),
+)
 </script>
 
 <template>
   <div class="public-plan-wrap">
-    <div class="public-stage">
+    <div class="public-stage" :class="`is-${density}`">
       <div class="plan-boundary" aria-hidden="true" />
       <div
         v-for="element in elements"
@@ -53,6 +70,18 @@ function isSelectable(seat: SeatMapSeat) {
         </span>
       </div>
 
+      <span
+        v-for="zone in zones"
+        :key="`caption-${zone.id}`"
+        class="zone-caption"
+        :style="{
+          left: `${zone.x * 100}%`,
+          top: `${(zone.y - zone.height / 2 + 0.022) * 100}%`,
+        }"
+      >
+        {{ zone.label || '区域' }}
+      </span>
+
       <button
         v-for="seat in seats"
         :key="seat.id"
@@ -60,7 +89,11 @@ function isSelectable(seat: SeatMapSeat) {
         class="plan-seat"
         :class="[`status-${seat.status}`, { selected: seat.id === selectedId }]"
         :disabled="!isSelectable(seat)"
-        :style="{ left: `${seat.positionX * 100}%`, top: `${seat.positionY * 100}%` }"
+        :style="{
+          left: `${seat.positionX * 100}%`,
+          top: `${seat.positionY * 100}%`,
+          '--seat-rotation': `${seatRotations.get(seat.id) ?? 0}deg`,
+        }"
         :aria-label="`${seat.seatNo}，${seatStatusLabels[seat.status]}${seat.disabledReason ? `，${seat.disabledReason}` : ''}`"
         :title="seat.disabledReason || seatStatusLabels[seat.status]"
         @click="isSelectable(seat) && emit('select', seat)"
@@ -232,20 +265,42 @@ function isSelectable(seat: SeatMapSeat) {
   font-size: 9px;
   font-weight: 600;
   line-height: 1;
+  opacity: 0;
   white-space: nowrap;
 }
 
-.element-zone .element-label {
+.element-aisle .element-label {
   position: absolute;
   top: 8px;
   left: 10px;
-  color: #42604d;
   border-style: dashed;
+  opacity: 1;
 }
 
 .element-aisle .element-label {
   color: #59605c;
   border-style: dashed;
+}
+
+.element-zone .element-label {
+  display: none;
+}
+
+.zone-caption {
+  position: absolute;
+  z-index: 5;
+  padding: 3px 7px;
+  border: 1px dashed #5f7a69;
+  border-radius: 6px;
+  color: #365843;
+  background: rgb(247 250 247 / 96%);
+  box-shadow: 0 2px 7px rgb(0 0 0 / 8%);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.1;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(var(--seat-rotation, 0deg));
+  white-space: nowrap;
 }
 
 .element-door .element-label,
@@ -282,9 +337,9 @@ function isSelectable(seat: SeatMapSeat) {
 }
 
 .plan-seat {
-  --seat-fill: #e9eae9;
-  --seat-border: #c9cdcc;
-  --seat-back: #d4d6d5;
+  --seat-fill: #edf0ee;
+  --seat-border: #929e9b;
+  --seat-back: #b8c1bf;
   position: absolute;
   z-index: 4;
   width: 46px;
@@ -294,6 +349,16 @@ function isSelectable(seat: SeatMapSeat) {
   background: transparent;
   cursor: pointer;
   transform: translate(-50%, -50%);
+}
+
+.public-stage.is-compact .plan-seat {
+  width: 38px;
+  height: 44px;
+}
+
+.public-stage.is-dense .plan-seat {
+  width: 24px;
+  height: 30px;
 }
 
 .seat-shape {
@@ -342,6 +407,25 @@ function isSelectable(seat: SeatMapSeat) {
   font-size: 8.5px;
   font-weight: 600;
   white-space: nowrap;
+  transform: translateX(-50%);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+
+.public-stage.is-compact .seat-label,
+.public-stage.is-dense .seat-label {
+  opacity: 0;
+  transform: translate(-50%, 4px);
+}
+
+.public-stage.is-compact .plan-seat:hover:not(:disabled) .seat-label,
+.public-stage.is-compact .plan-seat:focus-visible .seat-label,
+.public-stage.is-compact .plan-seat.selected .seat-label,
+.public-stage.is-dense .plan-seat:hover:not(:disabled) .seat-label,
+.public-stage.is-dense .plan-seat:focus-visible .seat-label,
+.public-stage.is-dense .plan-seat.selected .seat-label {
+  opacity: 1;
   transform: translateX(-50%);
 }
 
