@@ -31,7 +31,7 @@ const labels: Record<AiTask['state'], string> = {
       >
         {{ props.task.state === 'failed' && props.task.result.evidence.length ? '报告未完成' : labels[props.task.state] }}
       </el-tag>
-      <el-tag v-if="props.task?.result.evidence.length && props.task.state !== 'completed'" type="success" size="small">数据查询成功</el-tag>
+      <el-tag v-if="props.task?.result.evidence.length && props.task.state !== 'completed'" type="info" size="small">已取得部分证据</el-tag>
       <span
         v-if="props.task && (props.task.state === 'queued' || props.task.state === 'running')"
         >{{ props.task.progress }}</span

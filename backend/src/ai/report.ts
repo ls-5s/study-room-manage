@@ -221,7 +221,6 @@ export function validateNarrative(input: unknown, evidence: AiEvidence[]): AiNar
   const limitations = value.limitations ?? [];
   if (!Array.isArray(limitations) || limitations.length > 10) throw new Error('数据限制格式无效');
   const title = text(value.title, 120);
-  if (/\d/.test(title)) throw new Error('标题不应自行填写数字');
   const answer = value.answer === undefined ? undefined : section('answer');
   if (answer && (answer.length < 1 || answer.length > 2)) throw new Error('简短答复需要一到两段');
   const findings = value.findings === undefined ? (answer ?? []) : section('findings');

@@ -16,7 +16,12 @@ import type {
 import { AiFailure, DeepSeekModel } from '../src/ai/model.js';
 import { validateNarrative } from '../src/ai/report.js';
 import { createAiRouter } from '../src/ai/routes.js';
-import { AiOperationsService, modelEvidence } from '../src/ai/service.js';
+import {
+  AiOperationsService,
+  modelEvidence,
+  requestsAuditByOperator,
+  scopeQuestionRoom,
+} from '../src/ai/service.js';
 import type { AiConversation, AiMessage, AiReport, AiStore, AiTask } from '../src/ai/store.js';
 import { HttpError, errorHandler } from '../src/middleware/errors.js';
 import { requireRole } from '../src/middleware/authorize.js';
@@ -119,6 +124,86 @@ const narrative = () => ({
   suggestions: [],
   limitations: [],
 });
+
+test('操作者审计请求明确说明查询边界，不伪装成针对当前用户的零结果', async () => {
+  const question =
+    '请查当前登录管理员本人最近七天有权限查看的操作审计记录，按操作类型汇总数量，只列本人记录，不要查其他用户。';
+  assert.equal(requestsAuditByOperator(question), true);
+  assert.equal(requestsAuditByOperator('查询针对当前登录管理员本人账号的管理变更审计记录'), false);
+
+  const { store, service, calls } = setup([], {
+    execute: async () => {
+      throw new Error('不应查询被操作用户审计');
+    },
+  });
+  try {
+    await service.submit('1', store.conversationData.id, question, randomUUID(), async () => {});
+    const task = await settle(store);
+    assert.equal(task.state, 'needs_clarification');
+    assert.equal(calls(), 0);
+    assert.deepEqual(task.result.evidence, []);
+    assert.match(task.result.clarification?.question ?? '', /不能按操作者筛选/);
+  } finally {
+    await service.stop();
+  }
+});
+
+test('局部房间问题不会漏掉关键词筛选，全校问题不被缩小范围', async () => {
+  const question = '最近七天图书馆哪个自习室失约最多？';
+  const query = {
+    domain: 'violations',
+    mode: 'aggregate',
+    filters: { dateFrom: '2026-11-25', dateTo: '2026-12-01' },
+    groupBy: 'room',
+    metric: 'count',
+  };
+  assert.deepEqual(scopeQuestionRoom(question, query), {
+    ...query,
+    filters: { ...query.filters, keyword: '图书馆' },
+  });
+  assert.equal(
+    scopeQuestionRoom('现在所有自习室分别有多少座位？', { ...query, domain: 'seats' }),
+    undefined,
+  );
+  assert.equal(
+    (
+      scopeQuestionRoom(question, { ...query, filters: { ...query.filters, roomId: '12' } }) as
+        typeof query | undefined
+    )?.filters.keyword,
+    '图书馆',
+  );
+  assert.equal(
+    (
+      scopeQuestionRoom(question, {
+        ...query,
+        filters: { ...query.filters, keyword: '教学楼' },
+      }) as typeof query | undefined
+    )?.filters.keyword,
+    '图书馆',
+  );
+
+  let received: unknown;
+  const { store, service } = setup(
+    [call('query_business', query), call('submit_report', narrative())],
+    {
+      execute: async (input) => {
+        received = input;
+        return structuredClone(sample);
+      },
+    },
+  );
+  try {
+    await service.submit('1', store.conversationData.id, question, randomUUID(), async () => {});
+    assert.equal((await settle(store)).state, 'completed');
+    assert.deepEqual((received as typeof query).filters, {
+      ...query.filters,
+      keyword: '图书馆',
+    });
+  } finally {
+    await service.stop();
+  }
+});
+
 const call = (name: string, args: unknown): AiModelResult => ({
   message: {
     role: 'assistant',
@@ -330,6 +415,25 @@ test('模型只提交直接答复即可完成，附加分析不再是必填项',
   assert.ok(result.limitations.includes('今天尚未结束'));
 });
 
+test('报告标题允许包含用户查询中的时间数字，答复正文仍校验事实引用', () => {
+  const result = validateNarrative(
+    {
+      title: '19:00–21:00 可预约情况',
+      answer: [{ text: '预约共 {{E1.total}}。', evidenceIds: ['E1'] }],
+    },
+    [sample],
+  );
+  assert.equal(result.title, '19:00–21:00 可预约情况');
+  assert.equal(result.answer?.[0]?.text, '预约共 6次。');
+  assert.throws(
+    () =>
+      validateNarrative({ ...result, answer: [{ text: '预约共 999 次', evidenceIds: ['E1'] }] }, [
+        sample,
+      ]),
+    /正文中的数字必须引用后端指标/,
+  );
+});
+
 test('格式修正提示指出答复字段，不接受没有证据引用的字符串段落', () => {
   assert.throws(
     () => validateNarrative({ title: '预约情况', answer: ['预约情况如下'] }, [sample]),
@@ -342,17 +446,23 @@ test('指标路径误填证据编号时明确反馈，并在有限修正后保�
     title: '预约情况',
     answer: [{ text: '预约共 {{E1.total}}。', evidenceIds: ['E1.total'] }],
   };
-  assert.throws(() => validateNarrative(invalid, [sample]), /answer\[0\].evidenceIds.*E1.*收到：E1.total/);
+  assert.throws(
+    () => validateNarrative(invalid, [sample]),
+    /answer\[0\].evidenceIds.*E1.*收到：E1.total/,
+  );
   const { store, service, seen, calls } = setup([
     call('query_business', sample.query),
     call('submit_report', invalid),
-    call('submit_report', { title: '预约情况', answer: [{ text: '预约共 {{E1.total}}。', evidenceIds: ['E1'] }] }),
+    call('submit_report', {
+      title: '预约情况',
+      answer: [{ text: '预约共 {{E1.total}}。', evidenceIds: ['E1'] }],
+    }),
   ]);
   await service.submit('1', store.conversationData.id, '预约总量', randomUUID(), async () => {});
   assert.equal((await settle(store)).state, 'completed');
   assert.equal(calls(), 3);
   assert.equal(store.reportData?.narrative.answer?.[0]?.text, '预约共 6次。');
-  const feedback = seen[2]?.findLast(message => message.role === 'tool');
+  const feedback = seen[2]?.findLast((message) => message.role === 'tool');
   assert.ok(feedback?.content);
   const correction = JSON.parse(feedback.content);
   assert.match(correction.error, /收到：E1.total/);
@@ -474,7 +584,18 @@ test('用户姓名留在后端事实中，模型仅接收编号化标签，答�
   assert.equal(safe.rows[0]?.groupLabel, '用户#169');
   assert.equal(safe.facts[0]?.value, '用户#169');
   assert.doesNotMatch(JSON.stringify(safe), /测试学生甲/);
-  const answer = validateNarrative({ title: '违约排名', answer: [{ text: '{{E1.row1_groupLabel}}，当前预约限制中：{{E1.row1_restrictionActive}}，截至{{E1.row1_restrictionUntil}}。', evidenceIds: ['E1'] }] }, [evidence]);
+  const answer = validateNarrative(
+    {
+      title: '违约排名',
+      answer: [
+        {
+          text: '{{E1.row1_groupLabel}}，当前预约限制中：{{E1.row1_restrictionActive}}，截至{{E1.row1_restrictionUntil}}。',
+          evidenceIds: ['E1'],
+        },
+      ],
+    },
+    [evidence],
+  );
   assert.match(answer.answer![0]!.text, /测试学生甲/);
   assert.match(answer.answer![0]!.text, /预约限制中：是/);
   assert.match(answer.answer![0]!.text, /2026\/12\/07 08:15/);

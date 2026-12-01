@@ -122,7 +122,7 @@ export const queryBusinessTool: AiTool = {
           dateFrom: { type: 'string', description: '开始日期，YYYY-MM-DD，必须与 dateTo 同时给出；不指定时省略两者。' },
           dateTo: { type: 'string', description: '结束日期，YYYY-MM-DD，含当天。' },
           ...Object.fromEntries(['userId', 'roomId', 'seatId', 'slotId'].map(key => [key, { type: 'string', description: '正整数对象编号，以字符串传入。' }])),
-          keyword: { ...stringFilter, description: '姓名、学号或房间名称定位；匹配多个对象将要求选择。' },
+          keyword: { ...stringFilter, description: '姓名、学号或房间名称定位；保留用户给出的完整名称，不能缩成地点或部分名称；匹配多个对象将要求选择。' },
           status: { type: 'string', enum: [...new Set(Object.values(queryRules).flatMap(rule => rule.statuses))] },
           role: { type: 'string', enum: ['student', 'admin', 'super_admin'] },
           checkInState: { type: 'string', enum: ['checked_in', 'not_checked_in'] },
