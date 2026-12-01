@@ -711,7 +711,7 @@ export class BusinessQueryExecutor implements AiQueryExecutor {
 
   private async systemResult(query: AiQuery, signal: AbortSignal): Promise<Result> {
     let rows: Row[];
-    let values: Record<string, number | null> = { count: 0 };
+    let values: Record<string, number | null>;
     if (query.domain === 'settings') {
       const settings = await this.options.system.getSettings();
       // Explicitly enumerate public operational settings; never dump arbitrary system_settings JSON.
