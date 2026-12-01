@@ -4,9 +4,11 @@ import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import Components from 'unplugin-vue-components/vite'
 import { defineConfig } from 'vite'
 
+const apiTarget = process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:43080'
+
 const apiProxy = {
   '/api': {
-    target: 'http://127.0.0.1:43080',
+    target: apiTarget,
     changeOrigin: true,
   },
 }

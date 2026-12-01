@@ -1,6 +1,7 @@
 import type { Request, RequestHandler } from 'express';
 import { HttpError } from '../middleware/errors.js';
 import type {
+  SaveRoomLayoutInput,
   RoomInput,
   RoomUpdateInput,
   SeatBatchInput,
@@ -49,7 +50,8 @@ export function createStudyRoomController(
   | 'createSlot'
   | 'updateSlot'
   | 'createSeats'
-  | 'updateSeat',
+  | 'updateSeat'
+  | 'saveLayout',
   RequestHandler
 > {
   return {
@@ -176,6 +178,19 @@ export function createStudyRoomController(
         request.body as SeatUpdateInput,
       );
       response.json(success(result, result.autoClosed ? '保存成功，房间已自动关闭' : '座位已更新'));
+    },
+    saveLayout: async (request, response) => {
+      const result = await rooms.saveLayout(
+        operatorId(request),
+        String(request.params.roomId),
+        request.body as SaveRoomLayoutInput,
+      );
+      response.json(
+        success(
+          result,
+          result.autoClosed ? '布局已保存，房间因无可用资源自动关闭' : '座位布局已保存',
+        ),
+      );
     },
   };
 }

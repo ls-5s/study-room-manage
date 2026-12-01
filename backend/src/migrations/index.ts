@@ -13,6 +13,8 @@ import { createStatisticsTablesMigration } from './011-create-statistics-tables.
 import { seedOperationalSettingsMigration } from './012-seed-operational-settings.js';
 import { sessionCreatedAtPrecisionMigration } from './013-session-created-at-precision.js';
 import { createAiOperationsMigration } from './014-create-ai-operations.js';
+import { addStudyRoomLayoutMigration } from './016-add-study-room-layout.js';
+import { addRoomLayoutElementsMigration } from './017-add-room-layout-elements.js';
 import type { Migration } from './types.js';
 import type { MigrationSqlExecutor } from './types.js';
 
@@ -31,6 +33,8 @@ export const migrations: readonly Migration[] = [
   seedOperationalSettingsMigration,
   sessionCreatedAtPrecisionMigration,
   createAiOperationsMigration,
+  addStudyRoomLayoutMigration,
+  addRoomLayoutElementsMigration,
 ];
 
 export async function runMigrations(

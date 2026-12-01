@@ -1,7 +1,9 @@
 import type {
   AdminRoomListQuery,
-  AdminStudyRoomDetail,
   AdminStudyRoomPage,
+  AdminStudyRoomDetail,
+  SaveRoomLayoutInput,
+  SaveRoomLayoutResult,
   RoomInput,
   RoomMutationResult,
   RoomUpdateInput,
@@ -77,5 +79,16 @@ export async function updateSeat(
   input: SeatUpdateInput,
 ): Promise<SlotMutationResult> {
   const response = await request.patch(`/admin/seats/${encodeURIComponent(seatId)}`, input)
+  return envelopeData(response)
+}
+
+export async function saveRoomLayout(
+  roomId: string,
+  input: SaveRoomLayoutInput,
+): Promise<SaveRoomLayoutResult> {
+  const response = await request.put(
+    `/admin/study-rooms/${encodeURIComponent(roomId)}/layout`,
+    input,
+  )
   return envelopeData(response)
 }

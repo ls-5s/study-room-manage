@@ -16,6 +16,7 @@ const sidebarStorageKey = 'study-room-sidebar-collapsed'
 const sidebarCollapsed = shallowRef(readSidebarPreference())
 const logoutPending = shallowRef(false)
 const aiWorkspace = computed(() => route.path === '/admin/ai-operations')
+const layoutWorkspace = computed(() => /^\/admin\/study-rooms\/[^/]+\/layout$/.test(route.path))
 
 const title = computed(() =>
   typeof route.meta.title === 'string' ? route.meta.title : '校园自习室',
@@ -65,7 +66,10 @@ watch(
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'ai-workspace-shell': aiWorkspace }">
+  <div
+    class="app-shell"
+    :class="{ 'ai-workspace-shell': aiWorkspace, 'layout-workspace-shell': layoutWorkspace }"
+  >
     <div class="workspace-atmosphere" aria-hidden="true">
       <span class="atmosphere-light atmosphere-light-primary" />
       <span class="atmosphere-light atmosphere-light-secondary" />
@@ -152,12 +156,15 @@ watch(
         <el-main id="main-content" class="main-content" tabindex="-1">
           <RouterView v-slot="{ Component }">
             <Transition name="page-shift" mode="out-in">
-              <component :is="Component" :key="aiWorkspace ? route.path : route.fullPath" />
+              <component
+                :is="Component"
+                :key="aiWorkspace || layoutWorkspace ? route.path : route.fullPath"
+              />
             </Transition>
           </RouterView>
         </el-main>
 
-        <footer v-if="!aiWorkspace" class="site-footer">
+        <footer v-if="!aiWorkspace && !layoutWorkspace" class="site-footer">
           <span>校园自习室预约管理系统</span>
           <span>每一份专注，都值得被认真守护。</span>
         </footer>
@@ -447,28 +454,39 @@ watch(
   outline: none;
 }
 
-.ai-workspace-shell {
+.ai-workspace-shell,
+.layout-workspace-shell {
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
   background: var(--canvas);
 }
 
-.ai-workspace-shell .workspace-atmosphere {
+.ai-workspace-shell .workspace-atmosphere,
+.layout-workspace-shell .workspace-atmosphere {
   display: none;
 }
 
 .ai-workspace-shell .layout-container,
-.ai-workspace-shell .workspace {
+.ai-workspace-shell .workspace,
+.layout-workspace-shell .layout-container,
+.layout-workspace-shell .workspace {
   height: 100%;
   min-height: 0;
 }
 
-.ai-workspace-shell .main-content {
+.ai-workspace-shell .main-content,
+.layout-workspace-shell .main-content {
   max-width: none;
+  height: 100dvh;
   min-height: 0;
   padding: 0;
   overflow: hidden;
+}
+
+.layout-workspace-shell .desktop-sidebar,
+.layout-workspace-shell .topbar {
+  display: none;
 }
 
 .site-footer {

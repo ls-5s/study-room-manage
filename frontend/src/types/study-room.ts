@@ -25,9 +25,12 @@ export interface Seat {
   seatNo: string
   row: number
   column: number
+  positionX: number
+  positionY: number
   status: SeatStaticStatus
   bookableFrom: string
   remark: string | null
+  archivedAt: string | null
 }
 
 export interface SeatMapSeat {
@@ -35,6 +38,8 @@ export interface SeatMapSeat {
   seatNo: string
   row: number
   column: number
+  positionX: number
+  positionY: number
   status: SeatMapStatus
   disabledReason: string | null
 }
@@ -56,6 +61,7 @@ export interface StudyRoomSummary {
 export interface StudyRoomDetail extends StudyRoomSummary {
   date: string
   timeSlots: TimeSlot[]
+  layoutElements: LayoutElementInput[]
 }
 
 export interface AdminStudyRoomDetail {
@@ -66,8 +72,12 @@ export interface AdminStudyRoomDetail {
   grid: RoomGrid
   status: StudyRoomStatus
   bookableFrom: string
+  timeSlotCount: number
+  layoutVersion: number
+  layoutElements: LayoutElementInput[]
   seatCount: number
   bookableSeatCount: number
+  archivedSeatCount: number
   timeSlots: TimeSlot[]
   seats: Seat[]
 }
@@ -102,7 +112,11 @@ export interface AdminRoomListQuery {
 }
 
 export type StudyRoomPage = Paginated<StudyRoomSummary>
-export type AdminStudyRoomPage = Paginated<StudyRoomSummary>
+export interface AdminStudyRoomSummary extends StudyRoomSummary {
+  timeSlotCount: number
+}
+
+export type AdminStudyRoomPage = Paginated<AdminStudyRoomSummary>
 
 export interface RoomInput {
   name: string
@@ -144,6 +158,8 @@ export interface SeatUpdateInput {
   seatNo?: string
   row?: number
   column?: number
+  positionX?: number
+  positionY?: number
   status?: SeatStaticStatus
   remark?: string | null
 }
@@ -154,5 +170,63 @@ export interface RoomMutationResult extends AdminStudyRoomDetail {
 
 export interface SlotMutationResult {
   room: AdminStudyRoomDetail
+  autoClosed: boolean
+}
+
+export interface LayoutSeatInput {
+  id?: string
+  seatNo: string
+  positionX: number
+  positionY: number
+  status: SeatStaticStatus
+  remark?: string | null
+}
+
+export interface LayoutDraftSeat extends LayoutSeatInput {
+  id?: string
+  clientId: string
+  pendingRestore?: boolean
+}
+
+export type LayoutElementType =
+  | 'wall'
+  | 'door'
+  | 'window'
+  | 'label'
+  | 'aisle'
+  | 'zone'
+  | 'board'
+  | 'service'
+  | 'table'
+  | 'shelf'
+
+export interface LayoutElementInput {
+  id: string
+  type: LayoutElementType
+  x: number
+  y: number
+  width: number
+  height: number
+  rotation: number
+  label?: string | null
+}
+
+export interface SaveRoomLayoutInput {
+  version: number
+  upserts: LayoutSeatInput[]
+  removeIds: string[]
+  restoreIds: string[]
+  elements: LayoutElementInput[]
+}
+
+export interface SaveRoomLayoutResult {
+  room: AdminStudyRoomDetail
+  summary: {
+    created: number
+    updated: number
+    archived: number
+    deleted: number
+    restored: number
+  }
   autoClosed: boolean
 }

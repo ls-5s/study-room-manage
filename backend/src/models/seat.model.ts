@@ -18,9 +18,12 @@ export class Seat extends Model<InferAttributes<Seat>, InferCreationAttributes<S
   declare seat_no: string;
   declare row_no: number;
   declare column_no: number;
+  declare position_x: number | null;
+  declare position_y: number | null;
   declare status: SeatStatus;
   declare bookable_from: string;
   declare remark: string | null;
+  declare archived_at: Date | null;
   declare created_at: CreationOptional<Date>;
   declare updated_at: CreationOptional<Date>;
 }
@@ -40,6 +43,8 @@ export function initSeatModel(sequelize: Sequelize) {
       seat_no: { type: DataTypes.STRING(32), allowNull: false },
       row_no: { type: DataTypes.SMALLINT.UNSIGNED, allowNull: false },
       column_no: { type: DataTypes.SMALLINT.UNSIGNED, allowNull: false },
+      position_x: { type: DataTypes.DECIMAL(9, 6), allowNull: true },
+      position_y: { type: DataTypes.DECIMAL(9, 6), allowNull: true },
       status: {
         type: DataTypes.ENUM('available', 'maintenance', 'disabled'),
         allowNull: false,
@@ -47,6 +52,7 @@ export function initSeatModel(sequelize: Sequelize) {
       },
       bookable_from: { type: DataTypes.DATEONLY, allowNull: false },
       remark: { type: DataTypes.STRING(255), allowNull: true },
+      archived_at: { type: DataTypes.DATE, allowNull: true },
       created_at: { type: DataTypes.DATE, allowNull: false },
       updated_at: { type: DataTypes.DATE, allowNull: false },
     },

@@ -122,14 +122,6 @@ async function submit() {
           show-word-limit
         />
       </el-form-item>
-      <div class="form-grid">
-        <el-form-item label="网格行数" :error="localErrors.gridRows || errors.gridRows || ''">
-          <el-input-number v-model="form.gridRows" :min="1" :max="50" />
-        </el-form-item>
-        <el-form-item label="网格列数" :error="localErrors.gridColumns || errors.gridColumns || ''">
-          <el-input-number v-model="form.gridColumns" :min="1" :max="50" />
-        </el-form-item>
-      </div>
       <el-form-item v-if="room" label="房间状态">
         <select v-model="form.status" class="native-select">
           <option value="open">开放</option>

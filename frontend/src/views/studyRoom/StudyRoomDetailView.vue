@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { getSeatMap, getStudyRoom } from '../../api/study-room'
 import { getPublicSystemConfig } from '../../api/system'
-import SeatMap from '../../components/study-room/SeatMap.vue'
+import PublicSeatPlan from '../../components/study-room/PublicSeatPlan.vue'
 import TimeSlotPicker from '../../components/study-room/TimeSlotPicker.vue'
 import type { SeatMapResult, SeatMapSeat, StudyRoomDetail, TimeSlot } from '../../types/study-room'
 import { RequestError } from '../../utils/request'
@@ -193,7 +193,7 @@ onBeforeUnmount(() => {
               <span
                 ><el-icon><Calendar /></el-icon>{{ date }}</span
               >
-              <span>{{ room.grid.rows }} 行 × {{ room.grid.columns }} 列</span>
+              <span>平面选座</span>
             </p>
           </div>
           <div class="hero-count">
@@ -257,9 +257,9 @@ onBeforeUnmount(() => {
 
           <el-alert v-if="seatError" type="error" :title="seatError" :closable="false" show-icon />
           <div v-loading="loadingSeats" class="seat-content">
-            <SeatMap
+            <PublicSeatPlan
               v-if="seatMap"
-              :grid="room.grid"
+              :elements="room.layoutElements"
               :seats="seatMap.seats"
               :selected-id="selectedSeat?.id ?? ''"
               @select="selectSeat"

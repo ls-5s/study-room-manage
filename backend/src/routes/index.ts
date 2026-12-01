@@ -29,6 +29,7 @@ import { StudyRoomService } from '../services/study-room.service.js';
 import { UserService } from '../services/user.service.js';
 import { ReservationService } from '../services/reservation.service.js';
 import { ReservationAvailabilityAdapter } from '../services/reservation-availability.adapter.js';
+import { SeatHistoryAdapter } from '../services/seat-history.adapter.js';
 import { CheckInService } from '../services/check-in.service.js';
 import { CheckInCodeService } from '../services/check-in-code.service.js';
 import { SettingsService } from '../services/settings.service.js';
@@ -107,13 +108,6 @@ export function createApiRouter(dependencies: ApiRouteDependencies): ApiRouter {
   });
   settingsService.onChange(() => operationalSettings.invalidate());
   const availability = new ReservationAvailabilityAdapter(reservationModels);
-  const studyRoomService = new StudyRoomService(
-    studyRoomModels,
-    availability,
-    undefined,
-    operationalSettings,
-  );
-  const studyRoomController = createStudyRoomController(studyRoomService);
   const violationService = new ViolationService(violationModels, settingsService, {
     logger: dependencies.logger,
   });
@@ -123,6 +117,14 @@ export function createApiRouter(dependencies: ApiRouteDependencies): ApiRouter {
     Seat: studyRoomModels.Seat,
     AuditLog: models.AuditLog,
   });
+  const studyRoomService = new StudyRoomService(
+    studyRoomModels,
+    availability,
+    undefined,
+    operationalSettings,
+    new SeatHistoryAdapter(reservationModels, feedbackModels),
+  );
+  const studyRoomController = createStudyRoomController(studyRoomService);
   const feedbackService = new FeedbackService(feedbackModels, {
     logger: dependencies.logger,
   });

@@ -263,7 +263,8 @@ export class FeedbackService {
     const room = await this.models.StudyRoom.findByPk(roomId, { attributes: ['id'] });
     if (!room) throw new HttpError(404, 'NOT_FOUND', '自习室不存在');
     const seats = await this.models.Seat.findAll({
-      where: { room_id: roomId }, attributes: ['id', 'seat_no', 'status'],
+      where: { room_id: roomId, archived_at: null },
+      attributes: ['id', 'seat_no', 'status'],
       order: [['seat_no', 'ASC'], ['id', 'ASC']],
     });
     return seats.map((seat) => ({ id: String(seat.id), seatNo: seat.seat_no, status: seat.status }));

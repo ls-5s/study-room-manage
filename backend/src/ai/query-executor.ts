@@ -483,6 +483,9 @@ export class BusinessQueryExecutor implements AiQueryExecutor {
     params[`${prefix}cutoff`] = cutoff;
     const parts = [`b.created_at <= :${prefix}cutoff`];
     if (query.domain === 'audit') parts.push("b.resource_type = 'user'");
+    if (query.domain === 'seats' || query.domain === 'availability') {
+      parts.push('b.archived_at IS NULL');
+    }
     for (const [key, value] of Object.entries(query.filters)) {
       if (['dateFrom', 'dateTo', 'keyword', 'checkInState'].includes(key)) continue;
       if (key === 'role' && query.domain !== 'users') {

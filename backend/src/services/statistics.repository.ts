@@ -109,6 +109,7 @@ export class StatisticsRepository {
           this.models.Seat.findAll({
             attributes: ['room_id'],
             where: {
+              archived_at: null,
               status: 'available',
               bookable_from: { [Op.lte]: statDate },
             },

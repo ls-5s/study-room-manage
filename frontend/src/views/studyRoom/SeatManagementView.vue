@@ -36,6 +36,8 @@ const seatMapSeats = computed<SeatMapSeat[]>(() =>
     seatNo: seat.seatNo,
     row: seat.row,
     column: seat.column,
+    positionX: seat.positionX,
+    positionY: seat.positionY,
     status: seat.status,
     disabledReason: seat.remark,
   })),

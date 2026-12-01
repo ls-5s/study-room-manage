@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { Edit, Plus, RefreshRight, Search, Tickets } from '@element-plus/icons-vue'
+import {
+  Clock,
+  Edit,
+  Grid,
+  Plus,
+  RefreshRight,
+  Search,
+  Tickets,
+} from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { onMounted, reactive, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
@@ -16,9 +24,9 @@ import TimeSlotDialog from '../../components/study-room/TimeSlotDialog.vue'
 import type {
   AdminRoomListQuery,
   AdminStudyRoomDetail,
+  AdminStudyRoomSummary,
   RoomInput,
   RoomUpdateInput,
-  StudyRoomSummary,
   TimeSlot,
   TimeSlotInput,
   TimeSlotUpdateInput,
@@ -31,14 +39,14 @@ const filters = reactive<AdminRoomListQuery>({
   keyword: '',
   status: '',
   page: 1,
-  pageSize: 10,
+  pageSize: 9,
 })
-const rooms = shallowRef<StudyRoomSummary[]>([])
+const rooms = shallowRef<AdminStudyRoomSummary[]>([])
 const total = shallowRef(0)
 const loading = shallowRef(false)
 const error = shallowRef('')
 const editorOpen = shallowRef(false)
-const editingRoom = shallowRef<StudyRoomSummary | null>(null)
+const editingRoom = shallowRef<AdminStudyRoomSummary | null>(null)
 const roomPending = shallowRef(false)
 const roomErrors = reactive<Record<string, string>>({})
 
@@ -53,10 +61,6 @@ const slotErrors = reactive<Record<string, string>>({})
 
 function clearErrors(target: Record<string, string>) {
   Object.keys(target).forEach((key) => delete target[key])
-}
-
-function asRoom(row: unknown): StudyRoomSummary {
-  return row as StudyRoomSummary
 }
 
 function assignErrors(target: Record<string, string>, cause: unknown) {
@@ -98,7 +102,7 @@ function openCreate() {
   editorOpen.value = true
 }
 
-function openEdit(room: StudyRoomSummary) {
+function openEdit(room: AdminStudyRoomSummary) {
   editingRoom.value = room
   clearErrors(roomErrors)
   editorOpen.value = true
@@ -113,7 +117,7 @@ async function saveRoom(input: RoomInput | RoomUpdateInput) {
       ElMessage.success(result.autoClosed ? '已保存，房间因资源变化自动关闭' : '自习室已更新')
     } else {
       await createStudyRoom(input as RoomInput)
-      ElMessage.success('自习室已创建，默认关闭')
+      ElMessage.success('自习室已创建，请继续配置平面布局')
     }
     editorOpen.value = false
     await loadRooms()
@@ -137,7 +141,7 @@ async function loadSlotRoom(roomId: string) {
   }
 }
 
-function openSlots(room: StudyRoomSummary) {
+function openSlots(room: AdminStudyRoomSummary) {
   slotRoom.value = null
   slotDrawerOpen.value = true
   void loadSlotRoom(room.id)
@@ -175,8 +179,8 @@ async function saveSlot(input: TimeSlotInput | TimeSlotUpdateInput) {
   }
 }
 
-function manageSeats(room: StudyRoomSummary) {
-  void router.push(`/admin/study-rooms/${room.id}/seats`)
+function openLayout(room: AdminStudyRoomSummary) {
+  void router.push(`/admin/study-rooms/${room.id}/layout`)
 }
 
 onMounted(() => {
@@ -186,35 +190,37 @@ onMounted(() => {
 
 <template>
   <section class="rooms-admin-page page-shell" aria-labelledby="rooms-admin-title">
-    <header class="page-header page-hero">
-      <div class="page-hero-copy">
-        <p class="page-eyebrow">管理后台 / 资源维护</p>
-        <h1 id="rooms-admin-title">自习室管理</h1>
-        <p class="page-summary">配置自习室基础信息、开放时段与座位布局，状态变更会记录审计。</p>
+    <header class="resources-header">
+      <div>
+        <h1 id="rooms-admin-title">自习室资源</h1>
+        <p>维护房间开放信息，并直接绘制座位、墙体、门窗与文字标识。</p>
       </div>
-      <div class="page-actions">
-        <el-tag effect="plain" round>{{ total }} 个房间</el-tag>
-        <el-button type="primary" :icon="Plus" @click="openCreate">新增自习室</el-button>
-      </div>
+      <el-button type="primary" :icon="Plus" @click="openCreate">新增自习室</el-button>
     </header>
 
-    <el-form class="filter-bar toolbar-panel" :model="filters" @submit.prevent="search">
-      <el-form-item label="名称或位置">
-        <el-input v-model="filters.keyword" clearable :prefix-icon="Search" />
-      </el-form-item>
-      <el-form-item label="状态">
+    <div class="resource-toolbar">
+      <div class="resource-total">
+        <strong>{{ total }}</strong>
+        <span>个空间</span>
+      </div>
+      <el-form class="filters" :model="filters" @submit.prevent="search">
+        <el-input
+          v-model="filters.keyword"
+          clearable
+          :prefix-icon="Search"
+          placeholder="搜索名称或位置"
+          aria-label="搜索名称或位置"
+        />
         <select v-model="filters.status" class="native-filter-select" aria-label="房间状态筛选">
           <option value="">全部状态</option>
           <option value="open">开放</option>
           <option value="closed">关闭</option>
           <option value="disabled">停用</option>
         </select>
-      </el-form-item>
-      <div class="filter-actions">
         <el-button native-type="submit" type="primary" :icon="Search">查询</el-button>
-        <el-button :icon="RefreshRight" @click="reset">重置</el-button>
-      </div>
-    </el-form>
+        <el-button :icon="RefreshRight" aria-label="重置筛选" @click="reset" />
+      </el-form>
+    </div>
 
     <el-alert v-if="error" type="error" :title="error" :closable="false" show-icon>
       <template #default>
@@ -222,104 +228,99 @@ onMounted(() => {
       </template>
     </el-alert>
 
-    <div class="table-panel">
-      <div v-loading="loading" class="results">
-        <el-table :data="rooms" row-key="id" class="desktop-table">
-          <el-table-column label="自习室" min-width="210">
-            <template #default="{ row }">
-              <div class="identity-cell">
-                <strong>{{ row.name }}</strong>
-                <span>{{ row.location }}</span>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="状态" width="100">
-            <template #default="{ row }">
-              <el-tag :type="roomStatusTagType(asRoom(row).status)" effect="plain">
-                {{ roomStatusLabels[asRoom(row).status] }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="容量" min-width="150">
-            <template #default="{ row }">
-              <span>{{ row.bookableSeatCount }} / {{ row.seatCount }} 静态可用</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="网格" width="100">
-            <template #default="{ row }">{{ row.grid.rows }} × {{ row.grid.columns }}</template>
-          </el-table-column>
-          <el-table-column label="生效日期" width="120" prop="bookableFrom" />
-          <el-table-column label="操作" width="280" fixed="right">
-            <template #default="{ row }">
-              <div class="row-actions">
-                <el-button link type="primary" :icon="Edit" @click="openEdit(asRoom(row))"
-                  >编辑</el-button
-                >
-                <el-button link type="primary" :icon="Tickets" @click="openSlots(asRoom(row))"
-                  >开放时段</el-button
-                >
-                <el-button link type="primary" @click="manageSeats(asRoom(row))"
-                  >座位管理</el-button
-                >
-              </div>
-            </template>
-          </el-table-column>
-          <template #empty>
-            <el-empty :image-size="80" :description="loading ? '正在加载' : '暂无自习室'" />
-          </template>
-        </el-table>
+    <div v-loading="loading" class="room-grid">
+      <article v-for="room in rooms" :key="room.id" class="room-card">
+        <button
+          type="button"
+          class="room-preview"
+          :aria-label="`打开 ${room.name} 的座位布局`"
+          @click="openLayout(room)"
+        >
+          <span class="preview-placeholder" aria-hidden="true">
+            <span class="mini-room">
+              <i v-for="index in 9" :key="index" />
+            </span>
+            <small>内置平面布局</small>
+          </span>
+          <el-tag
+            class="room-status"
+            :type="roomStatusTagType(room.status)"
+            effect="dark"
+            size="small"
+          >
+            {{ roomStatusLabels[room.status] }}
+          </el-tag>
+          <span class="layout-link">
+            打开布局
+            <el-icon><Grid /></el-icon>
+          </span>
+        </button>
 
-        <div class="mobile-rooms">
-          <article v-for="room in rooms" :key="room.id" class="mobile-room-card">
-            <div class="mobile-card-heading">
-              <div class="identity-cell">
-                <strong>{{ room.name }}</strong>
-                <span>{{ room.location }}</span>
-              </div>
-              <el-tag :type="roomStatusTagType(room.status)" size="small" effect="plain">
-                {{ roomStatusLabels[room.status] }}
-              </el-tag>
+        <div class="room-body">
+          <div class="room-title-row">
+            <div>
+              <h2>{{ room.name }}</h2>
+              <p>{{ room.location }}</p>
             </div>
-            <dl>
-              <div>
-                <dt>静态可用</dt>
-                <dd>{{ room.bookableSeatCount }} / {{ room.seatCount }}</dd>
-              </div>
-              <div>
-                <dt>网格</dt>
-                <dd>{{ room.grid.rows }} × {{ room.grid.columns }}</dd>
-              </div>
-              <div>
-                <dt>生效日期</dt>
-                <dd>{{ room.bookableFrom }}</dd>
-              </div>
-            </dl>
-            <div class="mobile-actions">
-              <el-button size="small" @click="openEdit(room)">编辑</el-button>
-              <el-button size="small" @click="openSlots(room)">开放时段</el-button>
-              <el-button size="small" type="primary" plain @click="manageSeats(room)"
-                >座位管理</el-button
-              >
+            <el-button
+              circle
+              :icon="Edit"
+              aria-label="编辑基本信息"
+              title="编辑基本信息"
+              @click="openEdit(room)"
+            />
+          </div>
+
+          <dl class="room-facts">
+            <div>
+              <dt>可用座位</dt>
+              <dd>{{ room.bookableSeatCount }}<span>/ {{ room.seatCount }}</span></dd>
             </div>
-          </article>
-          <el-empty
-            v-if="!loading && rooms.length === 0"
-            :image-size="80"
-            description="暂无自习室"
-          />
+            <div>
+              <dt>开放时段</dt>
+              <dd>{{ room.timeSlotCount }}</dd>
+            </div>
+            <div>
+              <dt>布局</dt>
+              <dd>{{ room.seatCount > 0 ? '已配置' : '待配置' }}</dd>
+            </div>
+          </dl>
+
+          <div class="room-card-actions">
+            <el-button type="primary" @click="openLayout(room)">
+              {{ room.seatCount > 0 ? '继续配置布局' : '创建平面布局' }}
+            </el-button>
+            <el-button :icon="Clock" @click="openSlots(room)">开放时段</el-button>
+            <el-button :icon="Tickets" :disabled="!room.seatCount" @click="openLayout(room)">
+              座位管理
+            </el-button>
+          </div>
         </div>
-      </div>
-      <div v-if="total > filters.pageSize" class="pagination-row">
-        <el-pagination
-          v-model:current-page="filters.page"
-          v-model:page-size="filters.pageSize"
-          :total="total"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next"
-          @current-change="loadRooms"
-          @size-change="search"
-        />
-      </div>
+      </article>
+
+      <button v-if="!loading" type="button" class="new-room-card" @click="openCreate">
+        <span><el-icon><Plus /></el-icon></span>
+        <strong>新增自习室</strong>
+          <small>创建后直接添加座位和门窗</small>
+      </button>
+    </div>
+
+    <el-empty
+      v-if="!loading && rooms.length === 0 && !error"
+      :image-size="88"
+      description="暂无符合条件的自习室"
+    >
+      <el-button type="primary" :icon="Plus" @click="openCreate">新增自习室</el-button>
+    </el-empty>
+
+    <div v-if="total > filters.pageSize" class="pagination-row">
+      <el-pagination
+        v-model:current-page="filters.page"
+        :page-size="filters.pageSize"
+        :total="total"
+        layout="total, prev, pager, next"
+        @current-change="loadRooms"
+      />
     </div>
 
     <RoomEditorDialog
@@ -379,63 +380,70 @@ onMounted(() => {
 <style scoped>
 .rooms-admin-page {
   display: grid;
+  gap: 22px;
+}
+
+.resources-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: 24px;
+  padding: 8px 0 2px;
 }
 
-.page-header {
-  min-height: 190px;
-}
-
-.page-eyebrow {
-  margin: 0 0 7px;
-  color: var(--accent);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-}
-
-.page-header h1 {
-  margin: 8px 0 0;
-  color: var(--text);
-  font-size: 2.5rem;
+.resources-header h1 {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 3.2rem);
   font-weight: 600;
   letter-spacing: -0.04em;
+  line-height: 1.05;
 }
 
-.page-summary {
+.resources-header p {
   margin: 12px 0 0;
   color: var(--text-secondary);
-  font-size: 1rem;
-  line-height: 1.7;
+  font-size: 0.92rem;
 }
 
-.page-actions,
-.filter-actions,
-.row-actions,
-.mobile-actions {
+.resource-toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.filter-bar {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) 180px auto;
-  gap: 12px;
-  align-items: end;
-  padding: 16px;
+  gap: 18px;
+  padding: 13px 16px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
 }
 
-.filter-bar :deep(.el-form-item) {
-  margin-bottom: 0;
+.resource-total {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.resource-total strong {
+  font-size: 1.2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.resource-total span {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.filters {
+  display: grid;
+  width: min(680px, 100%);
+  margin-left: auto;
+  grid-template-columns: minmax(190px, 1fr) 140px auto 38px;
+  gap: 8px;
 }
 
 .native-filter-select {
   width: 100%;
-  height: 38px;
+  height: 32px;
   padding: 0 34px 0 11px;
   border: 1px solid var(--control-border);
   border-radius: var(--el-border-radius-base);
@@ -443,40 +451,243 @@ onMounted(() => {
   background: var(--surface-raised);
 }
 
-.table-panel {
+.room-grid {
+  display: grid;
+  min-height: 240px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.room-card {
+  display: grid;
+  min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  border-radius: 14px;
+  background: var(--surface-raised);
+  box-shadow: 0 12px 34px rgb(0 0 0 / 6%);
+  transition:
+    transform 240ms var(--ease-out),
+    box-shadow 240ms var(--ease-out);
 }
 
-.results {
-  min-height: 220px;
+.room-card:hover {
+  box-shadow: 0 18px 44px rgb(0 0 0 / 10%);
+  transform: translateY(-2px);
 }
 
-.identity-cell {
+.room-preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.9;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: #eef0ef;
+  cursor: pointer;
+}
+
+.preview-placeholder {
   display: grid;
-  gap: 4px;
-}
-
-.identity-cell strong {
-  color: var(--text);
-}
-
-.identity-cell span {
+  height: 100%;
+  place-items: center;
+  align-content: center;
+  gap: 9px;
   color: var(--text-muted);
-  font-size: 0.75rem;
+  background:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px), #f3f4f3;
+  background-size: 24px 24px;
 }
 
-.mobile-rooms {
-  display: none;
+.mini-room {
+  position: relative;
+  display: grid;
+  width: 112px;
+  height: 58px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px 9px;
+  place-items: center;
+  padding: 9px 13px;
+  border: 2px solid #aeb5b7;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 62%);
+}
+
+.mini-room::before {
+  position: absolute;
+  right: 17px;
+  bottom: -2px;
+  width: 15px;
+  height: 2px;
+  background: #8d9699;
+  content: '';
+}
+
+.mini-room i {
+  width: 11px;
+  height: 6px;
+  border: 1px solid #bdc4c5;
+  border-radius: 2px;
+  background: #e6e9e8;
+}
+
+.preview-placeholder small {
+  font-size: 0.72rem;
+}
+
+.room-status {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+}
+
+.layout-link {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 8px;
+  color: white;
+  background: rgb(17 24 28 / 82%);
+  backdrop-filter: blur(12px);
+  font-size: 0.72rem;
+}
+
+.room-body {
+  display: grid;
+  gap: 17px;
+  padding: 17px;
+}
+
+.room-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.room-title-row h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-title-row p {
+  margin: 5px 0 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.room-facts div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.room-facts div + div {
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+.room-facts dt {
+  color: var(--text-muted);
+  font-size: 0.67rem;
+}
+
+.room-facts dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-facts dd span {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 400;
+}
+
+.room-card-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.room-card-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+.new-room-card {
+  display: grid;
+  min-height: 280px;
+  place-content: center;
+  gap: 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 14px;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--surface) 52%, transparent);
+  cursor: pointer;
+  text-align: center;
+  transition:
+    border-color 200ms,
+    background-color 200ms;
+}
+
+.new-room-card:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--surface-raised) 84%, transparent);
+}
+
+.new-room-card span {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 4px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--accent);
+  background: var(--surface-raised);
+  font-size: 20px;
+}
+
+.new-room-card strong {
+  color: var(--text);
+  font-size: 0.86rem;
+}
+
+.new-room-card small {
+  font-size: 0.7rem;
 }
 
 .pagination-row {
   display: flex;
   justify-content: flex-end;
-  padding: 16px;
-  border-top: 1px solid var(--border);
 }
 
 .slot-drawer-content {
@@ -533,78 +744,62 @@ onMounted(() => {
   justify-items: end;
 }
 
-@media (max-width: 760px) {
-  .page-header {
+@media (max-width: 1180px) {
+  .room-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 800px) {
+  .resources-header,
+  .resource-toolbar,
+  .drawer-toolbar,
+  .slot-row {
+    align-items: stretch;
     flex-direction: column;
   }
 
-  .filter-bar {
-    grid-template-columns: 1fr;
+  .filters {
+    width: 100%;
+    margin-left: 0;
+    grid-template-columns: 1fr 132px 38px;
   }
 
-  .desktop-table {
+  .filters .el-button[type='submit'] {
     display: none;
   }
 
-  .mobile-rooms {
-    display: grid;
-    gap: 12px;
-    padding: 14px;
-  }
-
-  .mobile-room-card {
-    display: grid;
-    gap: 14px;
-    padding: 16px;
-    border: 1px solid var(--border);
-    border-radius: 9px;
-  }
-
-  .mobile-card-heading {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .mobile-room-card dl {
-    display: grid;
-    gap: 8px;
-    margin: 0;
-    padding: 12px;
-    border-radius: 7px;
-    background: var(--surface-muted);
-  }
-
-  .mobile-room-card dl div {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .mobile-room-card dt {
-    color: var(--text-muted);
-    font-size: 0.75rem;
-  }
-
-  .mobile-room-card dd {
-    margin: 0;
-    color: var(--text);
-    font-size: 0.8rem;
-  }
-
-  .mobile-actions {
-    flex-wrap: wrap;
-  }
-
-  .drawer-toolbar,
-  .slot-row {
-    align-items: flex-start;
-    flex-direction: column;
+  .room-grid {
+    grid-template-columns: 1fr;
   }
 
   .slot-row-meta {
     justify-items: start;
+  }
+}
+
+@media (max-width: 520px) {
+  .filters {
+    grid-template-columns: 1fr 38px;
+  }
+
+  .native-filter-select {
+    grid-column: 1 / -1;
+  }
+
+  .room-card-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .room-card-actions .el-button:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-card {
+    transition: none;
   }
 }
 </style>

@@ -43,10 +43,15 @@ export const studyRoomRoutes: RouteRecordRaw[] = [
   {
     path: 'admin/study-rooms/:id/seats',
     name: 'admin-seat-management',
-    component: () => import('../../views/studyRoom/SeatManagementView.vue'),
+    redirect: (to) => `/admin/study-rooms/${String(to.params.id)}/layout`,
+  },
+  {
+    path: 'admin/study-rooms/:id/layout',
+    name: 'admin-room-layout',
+    component: () => import('../../views/studyRoom/RoomLayoutEditorView.vue'),
     meta: {
-      title: '座位管理',
-      description: '配置自习室座位布局，并处理座位维修与停用状态。',
+      title: '平面布局',
+      description: '上传自习室底图，在图上标注座位位置并维护座位状态。',
       access: 'admin',
       requiresAuth: true,
       requiresAdmin: true,

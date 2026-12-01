@@ -5,6 +5,7 @@ import {
   createRoomValidation,
   createSeatBatchValidation,
   createTimeSlotValidation,
+  saveLayoutValidation,
   updateRoomValidation,
   updateSeatValidation,
   updateTimeSlotValidation,
@@ -44,5 +45,10 @@ export function createAdminRoomRouter(dependencies: {
     dependencies.controller.createSeats,
   );
   router.patch('/admin/seats/:seatId', ...updateSeatValidation, dependencies.controller.updateSeat);
+  router.put(
+    '/admin/study-rooms/:roomId/layout',
+    ...saveLayoutValidation,
+    dependencies.controller.saveLayout,
+  );
   return router;
 }

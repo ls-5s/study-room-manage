@@ -1,0 +1,383 @@
+<script setup lang="ts">
+import type { LayoutElementInput, SeatMapSeat } from '../../types/study-room'
+import { seatStatusLabels } from '../../utils/study-room'
+
+defineProps<{
+  elements: LayoutElementInput[]
+  seats: SeatMapSeat[]
+  selectedId: string
+}>()
+
+const emit = defineEmits<{
+  select: [seat: SeatMapSeat]
+}>()
+
+const elementLabels: Record<LayoutElementInput['type'], string> = {
+  wall: '',
+  door: '门',
+  window: '窗',
+  label: '文字',
+  aisle: '过道',
+  zone: '区域',
+  board: '白板',
+  service: '服务台',
+  table: '阅览桌',
+  shelf: '书架',
+}
+
+function isSelectable(seat: SeatMapSeat) {
+  return seat.status === 'available'
+}
+</script>
+
+<template>
+  <div class="public-plan-wrap">
+    <div class="public-stage">
+      <div class="plan-boundary" aria-hidden="true" />
+      <div
+        v-for="element in elements"
+        :key="element.id"
+        class="plan-element"
+        :class="`element-${element.type}`"
+        :style="{
+          left: `${element.x * 100}%`,
+          top: `${element.y * 100}%`,
+          width: `${element.width * 100}%`,
+          height: `${element.height * 100}%`,
+          transform: `translate(-50%, -50%) rotate(${element.rotation}deg)`,
+        }"
+        aria-hidden="true"
+      >
+        <span v-if="element.type !== 'wall'" class="element-label">
+          {{ element.label || elementLabels[element.type] }}
+        </span>
+      </div>
+
+      <button
+        v-for="seat in seats"
+        :key="seat.id"
+        type="button"
+        class="plan-seat"
+        :class="[`status-${seat.status}`, { selected: seat.id === selectedId }]"
+        :disabled="!isSelectable(seat)"
+        :style="{ left: `${seat.positionX * 100}%`, top: `${seat.positionY * 100}%` }"
+        :aria-label="`${seat.seatNo}，${seatStatusLabels[seat.status]}${seat.disabledReason ? `，${seat.disabledReason}` : ''}`"
+        :title="seat.disabledReason || seatStatusLabels[seat.status]"
+        @click="isSelectable(seat) && emit('select', seat)"
+      >
+        <svg class="seat-shape" viewBox="0 0 48 38" aria-hidden="true">
+          <path class="seat-back" d="M14 2h20a6 6 0 0 1 6 6v11H8V8a6 6 0 0 1 6-6Z" />
+          <path class="seat-cushion" d="M5 17h38v8a6 6 0 0 1-6 6H11a6 6 0 0 1-6-6v-8Z" />
+          <path class="seat-legs" d="M12 32v4M36 32v4" />
+        </svg>
+        <span class="seat-label">{{ seat.seatNo }}</span>
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.public-plan-wrap {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.public-stage {
+  position: relative;
+  width: min(100%, 960px);
+  margin: 0 auto;
+  aspect-ratio: 1.6;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background-color: #f7f8f7;
+  background-image:
+    linear-gradient(rgb(28 52 61 / 7%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(28 52 61 / 7%) 1px, transparent 1px),
+    linear-gradient(rgb(28 52 61 / 3%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(28 52 61 / 3%) 1px, transparent 1px);
+  background-position: -1px -1px;
+  background-size:
+    64px 64px,
+    64px 64px,
+    16px 16px,
+    16px 16px;
+  box-shadow:
+    0 1px 1px rgb(0 0 0 / 5%),
+    0 18px 42px rgb(0 0 0 / 10%);
+}
+
+.plan-boundary {
+  position: absolute;
+  z-index: 1;
+  inset: 4%;
+  border: 4px solid #a7aaac;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 1px #d8dadb,
+    0 0 0 1px #d8dadb;
+  pointer-events: none;
+}
+
+.plan-element {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  min-width: 6px;
+  min-height: 6px;
+  place-items: center;
+  pointer-events: none;
+}
+
+.element-wall {
+  border-radius: 2px;
+  background: #6f7477;
+}
+
+.element-aisle {
+  z-index: 1;
+  border: 2px dashed #707672;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgb(95 103 99 / 16%) 0 5px,
+      transparent 5px 12px
+    ),
+    rgb(235 238 232 / 88%);
+}
+
+.element-zone {
+  z-index: 1;
+  border: 2px dashed #5f7a69;
+  border-radius: 12px;
+  background: rgb(218 237 224 / 66%);
+}
+
+.element-window {
+  border: 1.5px solid #5d7f8c;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgb(111 169 190 / 34%) 0 7px,
+      transparent 7px 12px
+    ),
+    #edf7fa;
+}
+
+.element-door {
+  border-top: 2px solid #8a5d45;
+  border-left: 2px solid #8a5d45;
+  border-radius: 5px 0 0;
+}
+
+.element-door::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 72%;
+  height: 72%;
+  border-top: 2px solid #8a5d45;
+  border-right: 2px solid #8a5d45;
+  border-radius: 0 100% 0 0;
+  content: '';
+}
+
+.element-board {
+  border: 3px solid #6e7774;
+  border-radius: 3px;
+  color: #415d4e;
+  background: #eef5f0;
+}
+
+.element-service {
+  border: 2px solid #8a6f4d;
+  border-radius: 8px;
+  color: #654b2e;
+  background:
+    linear-gradient(180deg, #faf6ee 0 68%, #e4d6bf 68% 100%);
+}
+
+.element-table {
+  border: 2px solid #9b7b56;
+  border-radius: 12px;
+  color: #674b2e;
+  background:
+    linear-gradient(180deg, #fbf6ed 0 70%, #e8dcc8 70% 100%);
+  box-shadow: inset 0 0 0 4px rgb(255 255 255 / 42%);
+}
+
+.element-shelf {
+  overflow: hidden;
+  border: 2px solid #715d48;
+  border-radius: 3px;
+  color: #4f432f;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 11%,
+      rgb(119 91 61 / 23%) 11% 13%,
+      transparent 13% 24%
+    ),
+    #e8d7bf;
+}
+
+.element-label {
+  padding: 3px 6px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 90%);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.element-zone .element-label {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  color: #42604d;
+  border-style: dashed;
+}
+
+.element-aisle .element-label {
+  color: #59605c;
+  border-style: dashed;
+}
+
+.element-door .element-label,
+.element-window .element-label {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.element-door .element-label {
+  color: #774936;
+}
+
+.element-window .element-label {
+  color: #315b6a;
+}
+
+.element-board .element-label {
+  color: #415d4e;
+}
+
+.element-service .element-label {
+  color: #654b2e;
+}
+
+.element-table .element-label {
+  color: #674b2e;
+}
+
+.element-shelf .element-label {
+  color: #4f432f;
+  background: rgb(247 241 232 / 94%);
+}
+
+.plan-seat {
+  --seat-fill: #e9eae9;
+  --seat-border: #c9cdcc;
+  --seat-back: #d4d6d5;
+  position: absolute;
+  z-index: 4;
+  width: 46px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.seat-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.seat-back {
+  fill: var(--seat-back);
+  stroke: color-mix(in srgb, var(--seat-border) 70%, transparent);
+  stroke-width: 1;
+}
+
+.seat-arm {
+  display: none;
+}
+
+.seat-cushion {
+  fill: var(--seat-fill);
+  stroke: var(--seat-border);
+  stroke-width: 1.5;
+}
+
+.seat-legs {
+  fill: none;
+  stroke: var(--seat-border);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.seat-label {
+  position: absolute;
+  top: 35px;
+  left: 50%;
+  display: grid;
+  min-width: 30px;
+  height: 14px;
+  place-items: center;
+  padding: 0 3px;
+  border-radius: 5px;
+  color: #566063;
+  background: color-mix(in srgb, var(--seat-fill) 72%, white);
+  font-size: 8.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.plan-seat:hover:not(:disabled) .seat-cushion,
+.plan-seat:focus-visible .seat-cushion {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.plan-seat.selected .seat-cushion,
+.plan-seat.selected .seat-arm {
+  stroke: var(--accent);
+  stroke-width: 2.8;
+}
+
+.status-reserved {
+  --seat-fill: #f6edd9;
+  --seat-border: #c7a363;
+  --seat-back: #846c42;
+}
+
+.status-maintenance {
+  --seat-fill: #f3e9d5;
+  --seat-border: #bd9761;
+  --seat-back: #7b5c34;
+}
+
+.status-disabled {
+  --seat-fill: #f2dedc;
+  --seat-border: #c98680;
+  --seat-back: #89514d;
+}
+
+@media (max-width: 640px) {
+  .public-stage {
+    min-width: 620px;
+  }
+}
+</style>

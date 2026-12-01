@@ -10,6 +10,13 @@ import {
   toBusinessDate,
   validateBookableDate,
 } from '../lib/study-room-time.js';
+import {
+  nextLogicalSeatPosition,
+  layoutElementContainsPoint,
+  normalizeLayoutElements,
+  normalizeSeatPosition,
+  seedSeatPosition,
+} from '../lib/study-room-layout.js';
 import { HttpError } from '../middleware/errors.js';
 import { currentRequestId } from '../lib/request-context.js';
 import type { RoomTimeSlot } from '../models/room-time-slot.model.js';
@@ -38,6 +45,10 @@ export interface ReservationAvailabilityPort {
   }): Promise<number>;
 }
 
+export interface SeatHistoryPort {
+  hasSeatHistory(seatId: string): Promise<boolean>;
+}
+
 export class NoopReservationAvailability implements ReservationAvailabilityPort {
   async findReservedSeatIds(): Promise<ReadonlySet<string>> {
     return new Set();
@@ -49,6 +60,12 @@ export class NoopReservationAvailability implements ReservationAvailabilityPort 
 
   async countActiveReservations(): Promise<number> {
     return 0;
+  }
+}
+
+export class NoopSeatHistory implements SeatHistoryPort {
+  async hasSeatHistory(): Promise<boolean> {
+    return false;
   }
 }
 
@@ -102,8 +119,27 @@ export interface SeatUpdateInput {
   seatNo?: string;
   row?: number;
   column?: number;
+  positionX?: number;
+  positionY?: number;
   status?: SeatStatus;
   remark?: string | null;
+}
+
+export interface LayoutSeatInput {
+  id?: string;
+  seatNo: string;
+  positionX: number;
+  positionY: number;
+  status: SeatStatus;
+  remark?: string | null;
+}
+
+export interface SaveRoomLayoutInput {
+  version: number;
+  upserts: readonly LayoutSeatInput[];
+  removeIds?: readonly string[];
+  restoreIds?: readonly string[];
+  elements: unknown;
 }
 
 interface SeatMapSeat {
@@ -123,6 +159,14 @@ function fieldError(field: string, message: string): HttpError {
   return new HttpError(422, 'VALIDATION_ERROR', '请检查输入内容', {
     fields: { [field]: message },
   });
+}
+
+function normalizePositionValue(value: number, field: string): number {
+  try {
+    return normalizeSeatPosition(value, field);
+  } catch (error) {
+    throw fieldError(field, error instanceof Error ? error.message : '坐标无效');
+  }
 }
 
 function normalizeName(value: string): string {
@@ -208,6 +252,8 @@ export function resolveSeatAvailability(
       seatNo: seat.seat_no,
       row: seat.row_no,
       column: seat.column_no,
+      positionX: Number(seat.position_x ?? 0.5),
+      positionY: Number(seat.position_y ?? 0.5),
       status,
       disabledReason: status === 'maintenance' || status === 'disabled' ? seat.remark : null,
     };
@@ -226,15 +272,24 @@ function slotView(slot: RoomTimeSlot) {
 }
 
 function seatView(seat: Seat) {
+  const seeded = seedSeatPosition(
+    seat.row_no,
+    seat.column_no,
+    Math.max(seat.row_no, 1),
+    Math.max(seat.column_no, 1),
+  );
   return {
     id: String(seat.id),
     batchPrefix: seat.batch_prefix,
     seatNo: seat.seat_no,
     row: seat.row_no,
     column: seat.column_no,
+    positionX: seat.position_x === null ? seeded.x : Number(seat.position_x),
+    positionY: seat.position_y === null ? seeded.y : Number(seat.position_y),
     status: seat.status,
     bookableFrom: seat.bookable_from,
     remark: seat.remark,
+    archivedAt: seat.archived_at ? seat.archived_at.toISOString() : null,
   };
 }
 
@@ -244,6 +299,7 @@ export class StudyRoomService {
     private readonly reservations: ReservationAvailabilityPort = new NoopReservationAvailability(),
     private readonly now: () => Date = () => new Date(),
     private readonly settings: Pick<OperationalSettingsService, 'getAll'> | null = null,
+    private readonly seatHistory: SeatHistoryPort = new NoopSeatHistory(),
   ) {}
 
   private publicRoomWhere(date: string, keyword?: string): WhereOptions {
@@ -273,10 +329,11 @@ export class StudyRoomService {
 
   private async countSeatMetrics(roomId: string, date: string) {
     const [seatCount, available] = await Promise.all([
-      this.models.Seat.count({ where: { room_id: roomId } }),
+      this.models.Seat.count({ where: { room_id: roomId, archived_at: null } }),
       this.models.Seat.findAll({
         where: {
           room_id: roomId,
+          archived_at: null,
           status: 'available',
           bookable_from: { [Op.lte]: date },
         },
@@ -407,6 +464,7 @@ export class StudyRoomService {
       ...summary,
       date,
       timeSlots: slots.map(slotView),
+      layoutElements: Array.isArray(room.layout_elements_json) ? room.layout_elements_json : [],
     };
   }
 
@@ -428,6 +486,7 @@ export class StudyRoomService {
     const seats = await this.models.Seat.findAll({
       where: {
         room_id: room.id,
+        archived_at: null,
         bookable_from: { [Op.lte]: date },
       },
       order: [
@@ -475,7 +534,18 @@ export class StudyRoomService {
       limit: filter.pageSize,
     });
     return {
-      items: await Promise.all(rows.map((room) => this.roomSummary(room, today))),
+      items: await Promise.all(
+        rows.map(async (room) => {
+          const [summary, timeSlotCount] = await Promise.all([
+            this.roomSummary(room, today),
+            this.models.RoomTimeSlot.count({ where: { room_id: room.id } }),
+          ]);
+          return {
+            ...summary,
+            timeSlotCount,
+          };
+        }),
+      ),
       page: filter.page,
       pageSize: filter.pageSize,
       total: count,
@@ -510,10 +580,14 @@ export class StudyRoomService {
       grid: { rows: room.grid_rows, columns: room.grid_columns },
       status: room.status,
       bookableFrom: room.bookable_from,
+      layoutVersion: room.layout_version,
+      layoutElements: Array.isArray(room.layout_elements_json) ? room.layout_elements_json : [],
       seatCount: metrics.seatCount,
       bookableSeatCount: metrics.bookableSeatCount,
+      timeSlotCount: slots.length,
       timeSlots: slots.map(slotView),
       seats: seats.map(seatView),
+      archivedSeatCount: seats.filter((seat) => seat.archived_at !== null).length,
     };
   }
 
@@ -572,6 +646,7 @@ export class StudyRoomService {
       this.models.Seat.count({
         where: {
           room_id: room.id,
+          archived_at: null,
           status: 'available',
           bookable_from: { [Op.lte]: targetDate },
         },
@@ -604,6 +679,7 @@ export class StudyRoomService {
       this.models.Seat.count({
         where: {
           room_id: room.id,
+          archived_at: null,
           status: 'available',
           bookable_from: { [Op.lte]: date },
         },
@@ -940,15 +1016,24 @@ export class StudyRoomService {
         for (let row = startRow; row < startRow + rows; row += 1) {
           for (let column = startColumn; column < startColumn + columns; column += 1) {
             if (skipKeys.has(`${row}:${column}`)) continue;
+            const position = seedSeatPosition(
+              row,
+              column,
+              room.grid_rows,
+              room.grid_columns,
+            );
             seats.push({
               room_id: String(room.id),
               batch_prefix: prefix,
               seat_no: formatSeatNumber(prefix, sequence),
               row_no: row,
               column_no: column,
+              position_x: position.x,
+              position_y: position.y,
               status: 'available' as const,
               bookable_from: nextBusinessDate(this.now()),
               remark: null,
+              archived_at: null,
             });
             sequence += 1;
           }
@@ -987,6 +1072,280 @@ export class StudyRoomService {
     }
   }
 
+  async saveLayout(operatorId: string, roomId: string, input: SaveRoomLayoutInput) {
+    if (!Number.isInteger(input.version) || input.version < 0) {
+      throw fieldError('version', '布局版本无效');
+    }
+    if (!Array.isArray(input.upserts) || input.upserts.length > 500) {
+      throw fieldError('upserts', '单个自习室最多保存 500 个座位');
+    }
+    let elements;
+    try {
+      elements = normalizeLayoutElements(input.elements);
+    } catch (error) {
+      throw fieldError('elements', error instanceof Error ? error.message : '平面元素格式无效');
+    }
+    const removeIds = new Set(input.removeIds ?? []);
+    const restoreIds = new Set(input.restoreIds ?? []);
+    for (const id of [...removeIds]) {
+      if (restoreIds.has(id)) throw fieldError('restoreIds', '座位不能同时移除和恢复');
+    }
+    const upsertIds = new Set<string>();
+    const seatNumbers = new Set<string>();
+    for (const item of input.upserts) {
+      if (item.id) {
+        if (upsertIds.has(item.id)) throw fieldError('upserts', '座位重复提交');
+        upsertIds.add(item.id);
+      }
+      const seatNo = item.seatNo.trim();
+      if (seatNo.length < 1 || seatNo.length > 32) {
+        throw fieldError('seatNo', '座位编号需为 1-32 个字符');
+      }
+      const key = seatNo.toLocaleUpperCase('zh-CN');
+      if (seatNumbers.has(key)) throw fieldError('seatNo', `座位编号 ${seatNo} 重复`);
+      seatNumbers.add(key);
+    }
+
+    const result = await this.models.StudyRoom.sequelize!.transaction(async (transaction) => {
+      const room = await this.models.StudyRoom.findByPk(roomId, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!room) throw new HttpError(404, 'NOT_FOUND', '自习室不存在');
+      if (room.layout_version !== input.version) {
+        throw new HttpError(409, 'CONFLICT', '布局已被其他管理员修改，请刷新后重试');
+      }
+      const beforeGrid = { rows: room.grid_rows, columns: room.grid_columns };
+
+      const seats = await this.models.Seat.findAll({
+        where: { room_id: room.id },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      const byId = new Map(seats.map((seat) => [String(seat.id), seat]));
+      const activeSeats = seats.filter((seat) => seat.archived_at === null);
+      const allByNumber = new Map(
+        seats.map((seat) => [seat.seat_no.toLocaleUpperCase('zh-CN'), seat]),
+      );
+
+      for (const id of upsertIds) {
+        const seat = byId.get(id);
+        if (!seat || seat.archived_at !== null) {
+          throw fieldError('upserts', '提交的座位不属于当前房间或已归档');
+        }
+      }
+      for (const id of removeIds) {
+        const seat = byId.get(id);
+        if (!seat || seat.archived_at !== null) {
+          throw fieldError('removeIds', '要移除的座位不存在或已归档');
+        }
+      }
+      for (const id of restoreIds) {
+        const seat = byId.get(id);
+        if (!seat || seat.archived_at === null) {
+          throw fieldError('restoreIds', '要恢复的座位不在归档列表中');
+        }
+      }
+
+      for (const [seatNo, seat] of allByNumber) {
+        const seatId = String(seat.id);
+        if (removeIds.has(seatId) || upsertIds.has(seatId)) continue;
+        if (seatNumbers.has(seatNo)) {
+          throw fieldError('seatNo', `座位编号 ${seat.seat_no} 已存在`);
+        }
+      }
+
+      const aisles = elements.filter((element) => element.type === 'aisle');
+      if (aisles.length > 0) {
+        const submittedSeats = new Map(
+          input.upserts.filter((seat) => seat.id).map((seat) => [seat.id!, seat]),
+        );
+        const effectiveSeats = activeSeats.map((seat) => {
+          const submitted = submittedSeats.get(String(seat.id));
+          return {
+            seatNo: submitted?.seatNo.trim() ?? seat.seat_no,
+            x: submitted?.positionX ?? Number(seat.position_x),
+            y: submitted?.positionY ?? Number(seat.position_y),
+          };
+        });
+        for (const seat of input.upserts.filter((item) => !item.id)) {
+          effectiveSeats.push({
+            seatNo: seat.seatNo.trim(),
+            x: seat.positionX,
+            y: seat.positionY,
+          });
+        }
+        const blocked = effectiveSeats.find((seat) =>
+          aisles.some((aisle) =>
+            layoutElementContainsPoint(aisle, { x: seat.x, y: seat.y }, 0.008),
+          ),
+        );
+        if (blocked) {
+          throw fieldError('positionX', `座位 ${blocked.seatNo} 不能放在过道内`);
+        }
+      }
+
+      const occupied = seats.map((seat) => ({ row: seat.row_no, column: seat.column_no }));
+      let nextGridRows = room.grid_rows;
+      let nextGridColumns = room.grid_columns;
+      let created = 0;
+      let updated = 0;
+
+      for (const item of input.upserts) {
+        const seatNo = item.seatNo.trim();
+        const positionX = normalizePositionValue(item.positionX, 'positionX');
+        const positionY = normalizePositionValue(item.positionY, 'positionY');
+        const status = item.status;
+        if (!['available', 'maintenance', 'disabled'].includes(status)) {
+          throw fieldError('status', '座位状态无效');
+        }
+        const remark = item.remark?.trim() || null;
+        if (status === 'maintenance' && !remark) {
+          throw fieldError('remark', '维修座位必须填写说明');
+        }
+
+        const existing = item.id ? byId.get(item.id) : undefined;
+        if (existing) {
+          const previousStatus = existing.status;
+          if (seatNo !== existing.seat_no) {
+            const active = await this.reservations.countActiveReservations({
+              seatId: String(existing.id),
+            });
+            if (active > 0) {
+              throw new HttpError(409, 'CONFLICT', '座位仍有活动预约，不能修改编号');
+            }
+          }
+          if (existing.status === 'available' && status !== 'available') {
+            const pending = await this.reservations.countPendingReservations({
+              seatId: String(existing.id),
+            });
+            if (pending > 0) {
+              throw new HttpError(409, 'CONFLICT', `仍有 ${pending} 条待签到预约，请先处理`);
+            }
+          }
+          existing.seat_no = seatNo;
+          existing.position_x = positionX;
+          existing.position_y = positionY;
+          existing.status = status;
+          existing.remark = remark;
+          if (status === 'available' && previousStatus !== 'available') {
+            existing.bookable_from = nextBusinessDate(this.now());
+          }
+          await existing.save({ transaction });
+          updated += 1;
+          continue;
+        }
+
+        if (activeSeats.length + created >= 500) {
+          throw fieldError('upserts', '单个自习室最多保存 500 个座位');
+        }
+        const allocation = nextLogicalSeatPosition(occupied, nextGridRows, nextGridColumns);
+        if (!allocation) {
+          throw new HttpError(409, 'CONFLICT', '座位逻辑网格已达到 50 × 50 上限');
+        }
+        occupied.push({ row: allocation.row, column: allocation.column });
+        nextGridRows = allocation.gridRows;
+        nextGridColumns = allocation.gridColumns;
+        await this.models.Seat.create(
+          {
+            room_id: String(room.id),
+            batch_prefix: 'LAYOUT',
+            seat_no: seatNo,
+            row_no: allocation.row,
+            column_no: allocation.column,
+            position_x: positionX,
+            position_y: positionY,
+            status,
+            bookable_from: nextBusinessDate(this.now()),
+            remark,
+            archived_at: null,
+          },
+          { transaction },
+        );
+        created += 1;
+      }
+
+      let archived = 0;
+      let deleted = 0;
+      for (const id of removeIds) {
+        const seat = byId.get(id)!;
+        const pending = await this.reservations.countPendingReservations({ seatId: id });
+        if (pending > 0) {
+          throw new HttpError(409, 'CONFLICT', `仍有 ${pending} 条待签到预约，请先处理`);
+        }
+        if (await this.seatHistory.hasSeatHistory(id)) {
+          seat.status = 'disabled';
+          seat.archived_at = this.now();
+          await seat.save({ transaction });
+          archived += 1;
+        } else {
+          await seat.destroy({ transaction });
+          deleted += 1;
+        }
+      }
+
+      let restored = 0;
+      for (const id of restoreIds) {
+        const seat = byId.get(id)!;
+        seat.status = 'available';
+        seat.archived_at = null;
+        seat.bookable_from = nextBusinessDate(this.now());
+        await seat.save({ transaction });
+        restored += 1;
+      }
+
+      room.grid_rows = nextGridRows;
+      room.grid_columns = nextGridColumns;
+      room.layout_elements_json = elements;
+      room.layout_version += 1;
+      await room.save({ transaction });
+      const autoClosed = await this.autoCloseIfEmpty(
+        room,
+        operatorId,
+        transaction,
+        '座位布局保存后房间已无可用资源',
+      );
+      await this.models.AuditLog.create(
+        {
+          operator_id: operatorId,
+          action: 'study_room.layout_saved',
+          resource_type: 'study_room',
+          resource_id: String(room.id),
+          before_json: {
+            layoutVersion: input.version,
+            grid: beforeGrid,
+          },
+          after_json: {
+            layoutVersion: room.layout_version,
+            created,
+            updated,
+            archived,
+            deleted,
+            restored,
+            elementCount: elements.length,
+          },
+          reason: '保存底图座位布局',
+          request_id: currentRequestId(),
+          created_at: this.now(),
+        },
+        { transaction },
+      );
+      return { roomId: String(room.id), created, updated, archived, deleted, restored, autoClosed };
+    });
+
+    return {
+      room: await this.getAdminRoom(result.roomId),
+      summary: {
+        created: result.created,
+        updated: result.updated,
+        archived: result.archived,
+        deleted: result.deleted,
+        restored: result.restored,
+      },
+      autoClosed: result.autoClosed,
+    };
+  }
+
   async updateSeat(operatorId: string, seatId: string, input: SeatUpdateInput) {
     const result = await this.models.StudyRoom.sequelize!.transaction(async (transaction) => {
       const snapshot = await this.models.Seat.findByPk(seatId, { transaction });
@@ -1005,6 +1364,8 @@ export class StudyRoomService {
         seatNo: seat.seat_no,
         row: seat.row_no,
         column: seat.column_no,
+        positionX: seat.position_x,
+        positionY: seat.position_y,
         status: seat.status,
         remark: seat.remark,
       };
@@ -1015,6 +1376,24 @@ export class StudyRoomService {
         input.column === undefined
           ? seat.column_no
           : normalizePositiveInteger(input.column, 1, 'column', 50);
+      let nextPositionX =
+        input.positionX === undefined
+          ? Number(seat.position_x ?? seedSeatPosition(nextRow, nextColumn, room.grid_rows, room.grid_columns).x)
+          : normalizePositionValue(input.positionX, 'positionX');
+      let nextPositionY =
+        input.positionY === undefined
+          ? Number(seat.position_y ?? seedSeatPosition(nextRow, nextColumn, room.grid_rows, room.grid_columns).y)
+          : normalizePositionValue(input.positionY, 'positionY');
+      if (input.positionX !== undefined && input.positionY === undefined) {
+        nextPositionY = Number(
+          seat.position_y ?? seedSeatPosition(nextRow, nextColumn, room.grid_rows, room.grid_columns).y,
+        );
+      }
+      if (input.positionY !== undefined && input.positionX === undefined) {
+        nextPositionX = Number(
+          seat.position_x ?? seedSeatPosition(nextRow, nextColumn, room.grid_rows, room.grid_columns).x,
+        );
+      }
       if (nextSeatNo.length < 1 || nextSeatNo.length > 32) {
         throw fieldError('seatNo', '座位编号需为 1-32 个字符');
       }
@@ -1042,6 +1421,8 @@ export class StudyRoomService {
       seat.seat_no = nextSeatNo;
       seat.row_no = nextRow;
       seat.column_no = nextColumn;
+      seat.position_x = nextPositionX;
+      seat.position_y = nextPositionY;
       seat.status = nextStatus;
       seat.remark = nextRemark;
       if (seat.status === 'available' && before.status !== 'available') {
@@ -1065,6 +1446,8 @@ export class StudyRoomService {
             seatNo: seat.seat_no,
             row: seat.row_no,
             column: seat.column_no,
+            positionX: nextPositionX,
+            positionY: nextPositionY,
             status: seat.status,
             remark: seat.remark,
           },

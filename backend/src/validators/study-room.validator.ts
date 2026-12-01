@@ -83,7 +83,9 @@ export const createSeatBatchValidation = [
 
 export const updateSeatValidation = [
   body().custom((value: unknown) => {
-    if (!hasAnyKey(value, ['seatNo', 'row', 'column', 'status', 'remark'])) {
+    if (
+      !hasAnyKey(value, ['seatNo', 'row', 'column', 'positionX', 'positionY', 'status', 'remark'])
+    ) {
       throw new Error('至少需要修改一个字段');
     }
     return true;
@@ -91,10 +93,49 @@ export const updateSeatValidation = [
   body('seatNo').optional().isString().withMessage('座位编号格式不正确'),
   body('row').optional().isInt({ min: 1, max: 50 }).withMessage('行号必须为 1-50'),
   body('column').optional().isInt({ min: 1, max: 50 }).withMessage('列号必须为 1-50'),
+  body('positionX').optional().isFloat({ min: 0, max: 1 }).withMessage('横坐标必须在 0-1 之间'),
+  body('positionY').optional().isFloat({ min: 0, max: 1 }).withMessage('纵坐标必须在 0-1 之间'),
   body('status')
     .optional()
     .isIn(['available', 'maintenance', 'disabled'])
     .withMessage('座位状态无效'),
   body('remark').optional({ nullable: true }).isString().withMessage('备注格式不正确'),
+  validateRequest,
+];
+
+export const saveLayoutValidation = [
+  body('version').isInt({ min: 0 }).withMessage('布局版本无效'),
+  body('upserts').isArray({ max: 500 }).withMessage('座位布局格式无效'),
+  body('upserts.*.id').optional().isString().withMessage('座位标识无效'),
+  body('upserts.*.seatNo')
+    .isString()
+    .trim()
+    .isLength({ min: 1, max: 32 })
+    .withMessage('座位编号需为 1-32 个字符'),
+  body('upserts.*.positionX').isFloat({ min: 0, max: 1 }).withMessage('横坐标必须在 0-1 之间'),
+  body('upserts.*.positionY').isFloat({ min: 0, max: 1 }).withMessage('纵坐标必须在 0-1 之间'),
+  body('upserts.*.status')
+    .isIn(['available', 'maintenance', 'disabled'])
+    .withMessage('座位状态无效'),
+  body('upserts.*.remark').optional({ nullable: true }).isString().withMessage('备注格式不正确'),
+  body('removeIds').optional().isArray().withMessage('移除座位列表格式无效'),
+  body('removeIds.*').optional().isString().withMessage('移除座位标识无效'),
+  body('restoreIds').optional().isArray().withMessage('恢复座位列表格式无效'),
+  body('restoreIds.*').optional().isString().withMessage('恢复座位标识无效'),
+  body('elements').isArray({ max: 200 }).withMessage('平面元素格式无效'),
+  body('elements.*.id').isString().isLength({ min: 1, max: 64 }).withMessage('平面元素标识无效'),
+  body('elements.*.type')
+    .isIn(['wall', 'door', 'window', 'label', 'aisle', 'zone', 'board', 'service', 'table', 'shelf'])
+    .withMessage('平面元素类型无效'),
+  body('elements.*.x').isFloat({ min: 0, max: 1 }).withMessage('平面元素横坐标无效'),
+  body('elements.*.y').isFloat({ min: 0, max: 1 }).withMessage('平面元素纵坐标无效'),
+  body('elements.*.width').isFloat({ min: 0.004, max: 1 }).withMessage('平面元素宽度无效'),
+  body('elements.*.height').isFloat({ min: 0.004, max: 1 }).withMessage('平面元素高度无效'),
+  body('elements.*.rotation').isFloat({ min: -180, max: 180 }).withMessage('平面元素角度无效'),
+  body('elements.*.label')
+    .optional({ nullable: true })
+    .isString()
+    .isLength({ max: 40 })
+    .withMessage('平面元素文字无效'),
   validateRequest,
 ];
