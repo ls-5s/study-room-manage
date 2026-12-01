@@ -9,7 +9,7 @@ import {
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { computed, onBeforeUnmount, onMounted, reactive, shallowRef } from 'vue'
-import { getAdminStudyRooms } from '../../api/admin-room'
+import { getAdminStudyRoomOptions } from '../../api/admin-room'
 import { getAdminFeedback, listAdminFeedback, transitionFeedback } from '../../api/feedback'
 import FeedbackActionDialog from '../../components/feedback/FeedbackActionDialog.vue'
 import FeedbackAdminDrawer from '../../components/feedback/FeedbackAdminDrawer.vue'
@@ -131,8 +131,8 @@ function openDetailRow(row: unknown) {
 
 async function loadRooms() {
   try {
-    const result = await getAdminStudyRooms({ page: 1, pageSize: 100 })
-    rooms.value = result.items
+    const result = await getAdminStudyRoomOptions()
+    rooms.value = result
   } catch {
     rooms.value = []
   }

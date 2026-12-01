@@ -3,7 +3,7 @@ import { CopyDocument, RefreshRight } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import QRCode from 'qrcode'
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
-import { getAdminStudyRooms } from '../../api/admin-room'
+import { getAdminStudyRoomOptions } from '../../api/admin-room'
 import { getCheckInCode } from '../../api/check-in'
 import type { CheckInCodeResult } from '../../types/reservation'
 import type { StudyRoomSummary } from '../../types/study-room'
@@ -26,10 +26,10 @@ const payloadText = computed(() => (code.value ? JSON.stringify(code.value.paylo
 
 async function loadRooms() {
   try {
-    const result = await getAdminStudyRooms({ page: 1, pageSize: 100 })
-    rooms.value = result.items
-    if (!roomId.value && result.items.length > 0) {
-      const preferred = result.items.find((room) => room.status === 'open') ?? result.items[0]
+    const result = await getAdminStudyRoomOptions()
+    rooms.value = result
+    if (!roomId.value && result.length > 0) {
+      const preferred = result.find((room) => room.status === 'open') ?? result[0]
       roomId.value = preferred?.id ?? ''
     }
   } catch (cause) {

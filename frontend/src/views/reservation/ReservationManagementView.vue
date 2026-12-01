@@ -3,7 +3,7 @@ import { RefreshRight, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { onMounted, reactive, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
-import { getAdminStudyRooms } from '../../api/admin-room'
+import { getAdminStudyRoomOptions } from '../../api/admin-room'
 import { manualCheckIn } from '../../api/check-in'
 import { cancelReservation, getReservation, listAdminReservations } from '../../api/reservation'
 import ReservationTimeline from '../../components/reservation/ReservationTimeline.vue'
@@ -43,8 +43,8 @@ let sequence = 0
 
 async function loadRooms() {
   try {
-    const result = await getAdminStudyRooms({ page: 1, pageSize: 100 })
-    rooms.value = result.items
+    const result = await getAdminStudyRoomOptions()
+    rooms.value = result
   } catch {
     rooms.value = []
   }

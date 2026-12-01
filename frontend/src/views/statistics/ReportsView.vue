@@ -3,7 +3,7 @@ import { Download, RefreshRight, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import type { EChartsCoreOption } from 'echarts/core'
 import { computed, onBeforeUnmount, onMounted, reactive, shallowRef } from 'vue'
-import { getAdminStudyRooms } from '../../api/admin-room'
+import { getAdminStudyRoomOptions } from '../../api/admin-room'
 import { getStatisticsExport, getStatisticsTrend } from '../../api/statistics'
 import StatisticsChart from '../../components/statistics/StatisticsChart.vue'
 import { useChartTheme } from '../../composables/useChartTheme'
@@ -183,8 +183,8 @@ function rowUtilization(row: unknown): string {
 
 async function loadRooms() {
   try {
-    const result = await getAdminStudyRooms({ page: 1, pageSize: 100 })
-    rooms.value = result.items
+    const result = await getAdminStudyRoomOptions()
+    rooms.value = result
   } catch {
     rooms.value = []
   }

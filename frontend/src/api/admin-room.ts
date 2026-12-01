@@ -2,6 +2,7 @@ import type {
   AdminRoomListQuery,
   AdminStudyRoomPage,
   AdminStudyRoomDetail,
+  AdminStudyRoomSummary,
   SaveRoomLayoutInput,
   SaveRoomLayoutResult,
   RoomInput,
@@ -15,6 +16,7 @@ import type {
   TimeSlotUpdateInput,
 } from '../types/study-room'
 import { envelopeData, request } from '../utils/request'
+import { loadPaginatedOptions } from '../utils/paginated-options'
 
 export async function getAdminStudyRooms(query: AdminRoomListQuery): Promise<AdminStudyRoomPage> {
   const response = await request.get('/admin/study-rooms', {
@@ -29,6 +31,10 @@ export async function getAdminStudyRooms(query: AdminRoomListQuery): Promise<Adm
 export async function getAdminStudyRoom(roomId: string): Promise<AdminStudyRoomDetail> {
   const response = await request.get(`/admin/study-rooms/${encodeURIComponent(roomId)}`)
   return envelopeData(response)
+}
+
+export function getAdminStudyRoomOptions(): Promise<AdminStudyRoomSummary[]> {
+  return loadPaginatedOptions((page, pageSize) => getAdminStudyRooms({ page, pageSize }))
 }
 
 export async function createStudyRoom(input: RoomInput): Promise<AdminStudyRoomDetail> {
