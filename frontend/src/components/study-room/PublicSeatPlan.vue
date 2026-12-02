@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { LayoutElementInput, SeatMapSeat } from '../../types/study-room'
-import { seatDensity, seatRotationForLayout } from '../../utils/study-room-layout'
+import { seatCapacityScale, seatDensity, seatRotationForLayout } from '../../utils/study-room-layout'
 import { seatStatusLabels } from '../../utils/study-room'
 import { layoutElementName } from '../../utils/study-room-labels'
 import RoomPlanLabels from './RoomPlanLabels.vue'
@@ -23,8 +23,15 @@ function isSelectable(seat: SeatMapSeat) {
 }
 
 const density = computed(() => seatDensity(props.seats.length))
+const stageStyle = computed(() => ({
+  '--seat-capacity-scale': seatCapacityScale(props.seats.length),
+  ...(props.viewportWidth ? { width: `${props.viewportWidth}px`, minWidth: 0 } : {}),
+}))
 const hoveredSeatId = ref('')
 const focusedSeatId = ref('')
+const hoveredElementId = ref('')
+const focusedElementId = ref('')
+const visibleElementIds = computed(() => [hoveredElementId.value, focusedElementId.value].filter(Boolean))
 const visibleSeatIds = computed(() =>
   [props.selectedId, hoveredSeatId.value, focusedSeatId.value].filter(Boolean),
 )
@@ -53,7 +60,7 @@ const labelSeats = computed(() =>
     <div
       class="public-stage"
       :class="`is-${density}`"
-      :style="viewportWidth ? { width: `${viewportWidth}px`, minWidth: 0 } : undefined"
+      :style="stageStyle"
     >
       <div class="plan-boundary" aria-hidden="true" />
       <div
@@ -71,6 +78,11 @@ const labelSeats = computed(() =>
         :title="layoutElementName(element)"
         role="img"
         :aria-label="layoutElementName(element)"
+        :tabindex="['wall', 'door', 'window'].includes(element.type) ? 0 : undefined"
+        @pointerenter="hoveredElementId = element.id"
+        @pointerleave="hoveredElementId = ''"
+        @focus="focusedElementId = element.id"
+        @blur="focusedElementId = ''"
       />
 
       <button
@@ -99,7 +111,7 @@ const labelSeats = computed(() =>
           <path class="seat-legs" d="M8 24v2M24 24v2" />
         </svg>
       </button>
-      <RoomPlanLabels :elements="elements" :seats="labelSeats" :visible-seat-ids="visibleSeatIds" />
+      <RoomPlanLabels :elements="elements" :seats="labelSeats" :visible-seat-ids="visibleSeatIds" :visible-element-ids="visibleElementIds" />
     </div>
   </div>
 </template>
@@ -113,7 +125,7 @@ const labelSeats = computed(() =>
 
 .public-stage {
   container-type: inline-size;
-  --seat-unit: clamp(0.25px, 0.104166667cqw, 3px);
+  --seat-unit: calc(clamp(0.25px, 0.104166667cqw, 3px) * var(--seat-capacity-scale, 1));
   position: relative;
   width: min(100%, 960px);
   margin: 0 auto;
@@ -122,17 +134,6 @@ const labelSeats = computed(() =>
   border: 1px solid var(--border-strong);
   border-radius: 14px;
   background-color: #f7f8f7;
-  background-image:
-    linear-gradient(rgb(28 52 61 / 7%) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(28 52 61 / 7%) 1px, transparent 1px),
-    linear-gradient(rgb(28 52 61 / 3%) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(28 52 61 / 3%) 1px, transparent 1px);
-  background-position: -1px -1px;
-  background-size:
-    64px 64px,
-    64px 64px,
-    16px 16px,
-    16px 16px;
   box-shadow:
     0 1px 1px rgb(0 0 0 / 5%),
     0 18px 42px rgb(0 0 0 / 10%);
@@ -158,8 +159,8 @@ const labelSeats = computed(() =>
   position: absolute;
   z-index: 2;
   display: grid;
-  min-width: 6px;
-  min-height: 6px;
+  min-width: 0;
+  min-height: 0;
   place-items: center;
   pointer-events: auto;
 }
@@ -171,18 +172,16 @@ const labelSeats = computed(() =>
 
 .element-aisle {
   z-index: 1;
-  border: 2px dashed #707672;
-  border-radius: 8px;
-  background:
-    repeating-linear-gradient(135deg, rgb(95 103 99 / 16%) 0 5px, transparent 5px 12px),
-    rgb(235 238 232 / 88%);
+  border: 1px dashed #adb8ae;
+  border-radius: 3px;
+  background: #e8ece6;
 }
 
 .element-zone {
   z-index: 1;
-  border: 2px dashed #5f7a69;
-  border-radius: 12px;
-  background: rgb(218 237 224 / 42%);
+  border: 1px solid #b4c7ba;
+  border-radius: 5px;
+  background: rgb(218 237 224 / 24%);
 }
 
 .element-window {
@@ -211,25 +210,25 @@ const labelSeats = computed(() =>
 }
 
 .element-board {
-  border: 3px solid #6e7774;
-  border-radius: 3px;
+  border: 1px solid #6e7774;
+  border-radius: 1px;
   color: #415d4e;
   background: #eef5f0;
 }
 
 .element-service {
-  border: 2px solid #8a6f4d;
-  border-radius: 8px;
+  border: 1px solid #8a6f4d;
+  border-radius: 4px;
   color: #654b2e;
   background: linear-gradient(180deg, #faf6ee 0 68%, #e4d6bf 68% 100%);
 }
 
 .element-table {
-  border: 2px solid #9b7b56;
-  border-radius: 12px;
+  border: 1px solid #9b7b56;
+  border-radius: 3px;
   color: #674b2e;
-  background: linear-gradient(180deg, #fbf6ed 0 70%, #e8dcc8 70% 100%);
-  box-shadow: inset 0 0 0 4px rgb(255 255 255 / 42%);
+  background: #f2e6d3;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%);
 }
 
 .element-shelf {

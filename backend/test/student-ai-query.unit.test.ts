@@ -60,6 +60,7 @@ const reservation = (
 
 function fixture() {
   const data = {
+    requestedDate: '2026-12-02',
     rooms: [room()],
     reservations: [] as ReservationSummaryView[],
     violations: [] as ViolationView[],
@@ -79,7 +80,7 @@ function fixture() {
     async listPublicRooms(filter: { page: number; date?: string }) {
       assert.equal(
         filter.date,
-        '2026-12-02',
+        data.requestedDate,
         'inventory listing must use the requested business date',
       );
       data.pages.push(filter.page);
@@ -647,4 +648,291 @@ test('ordinary cancellation exposes its actual reason without classifying it as 
   assert.match(result.answer, /临时有课/);
   assert.equal(result.facts.cancelReason, '临时有课');
   assert.notEqual(result.facts.cancellationKind, 'system_outage');
+});
+
+test('clearFields only accepts a nonempty unique list of supported condition names', () => {
+  const names = [
+    'date',
+    'keyword',
+    'roomId',
+    'slotId',
+    'startTime',
+    'endTime',
+    'period',
+    'nearWindow',
+    'awayFromDoor',
+    'strictPosition',
+    'acceptRelative',
+    'reservationId',
+    'unsupportedPreference',
+  ];
+  assert.deepEqual(parseStudentQuery({ intent: 'find_seats', clearFields: names }), {
+    intent: 'find_seats',
+    clearFields: names,
+  });
+  for (const clearFields of [
+    null,
+    'keyword',
+    [],
+    ['keyword', 'keyword'],
+    ['userId'],
+    ['owner'],
+    ['domain'],
+    ['sql'],
+    ['intent'],
+    ['next'],
+    ['clearFields'],
+    [1],
+    [{}],
+  ]) {
+    assert.throws(() => parseStudentQuery({ intent: 'find_seats', clearFields }));
+  }
+  assert.throws(() =>
+    parseStudentQuery({
+      intent: 'find_seats',
+      clearFields: ['keyword'],
+      keyword: '图书馆',
+    }),
+  );
+  const schema = studentQueryTool.function.parameters as {
+    properties: Record<
+      string,
+      { type?: string; items?: { enum: string[] }; uniqueItems?: boolean }
+    >;
+  };
+  assert.equal(schema.properties.clearFields?.type, 'array');
+  assert.deepEqual(schema.properties.clearFields?.items?.enum, names);
+  assert.equal(schema.properties.clearFields?.uniqueItems, true);
+});
+
+test('library afternoon -> selected slot -> next -> all rooms clears location once and preserves date/time/preferences', async () => {
+  const f = fixture();
+  f.data.requestedDate = '2026-12-03';
+  f.data.rooms = [room('1', '图书馆3F301'), room('2', '教学楼自习室')];
+  f.data.rooms[0]!.timeSlots = [slot('11', '14:00', '16:00')];
+  f.data.rooms[1]!.timeSlots = [slot('21', '14:00', '16:00')];
+  const first = await f.execute({
+    intent: 'find_seats',
+    date: '2026-12-03',
+    keyword: '图书馆',
+    period: 'afternoon',
+    nearWindow: true,
+  });
+  const selected = await f.execute(first.clarification!.options[0]!.query, first.context);
+  const next = await f.execute({ intent: 'find_seats', next: true }, selected.context);
+  const broadened = await f.execute(
+    {
+      intent: 'find_seats',
+      clearFields: ['keyword'],
+      startTime: '14:00',
+      endTime: '16:00',
+    },
+    next.context,
+  );
+  assert.equal(broadened.context.query?.keyword, undefined);
+  assert.equal(broadened.context.query?.roomId, undefined);
+  assert.equal(broadened.context.query?.slotId, undefined);
+  assert.equal(broadened.context.query?.clearFields, undefined);
+  assert.equal(broadened.context.query?.date, '2026-12-03');
+  assert.equal(broadened.context.query?.nearWindow, true);
+  assert.deepEqual(new Set(broadened.candidates.map((c) => c.roomId)), new Set(['1', '2']));
+  assert(
+    broadened.candidates.every(
+      (c) => c.startAt.includes('T14:00:00') && c.endAt.includes('T16:00:00'),
+    ),
+  );
+  const narrowedAgain = await f.execute(
+    { intent: 'find_seats', keyword: '教学楼' },
+    broadened.context,
+  );
+  const continued = await f.execute({ intent: 'find_seats', next: true }, narrowedAgain.context);
+  assert.equal(continued.context.query?.keyword, '教学楼');
+  assert(continued.candidates.every((c) => c.roomId === '2'));
+  assert.equal(continued.candidates.length, 3);
+});
+
+test('removing a confirmed time lists actual slots while retaining the date and room', async () => {
+  const f = fixture();
+  f.data.rooms[0]!.timeSlots.push(slot('12', '14:00', '16:00'));
+  const selected = await f.execute({
+    intent: 'find_seats',
+    date: '2026-12-02',
+    keyword: '一号',
+    roomId: '1',
+    slotId: '11',
+    startTime: '10:00',
+    endTime: '12:00',
+    nearWindow: true,
+  });
+  const unrestricted = await f.execute(
+    {
+      intent: 'find_seats',
+      clearFields: ['startTime', 'endTime', 'period'],
+    },
+    selected.context,
+  );
+  assert.equal(unrestricted.context.query?.slotId, undefined);
+  assert.equal(unrestricted.context.query?.roomId, '1');
+  assert.equal(unrestricted.context.query?.nearWindow, true);
+  assert.equal(unrestricted.candidates.length, 0);
+  assert.deepEqual(
+    unrestricted.clarification?.options.map((o) => o.query.slotId),
+    ['11', '12'],
+  );
+  assert(unrestricted.clarification?.options.every((o) => o.query.clearFields === undefined));
+  const chosen = await f.execute(
+    unrestricted.clarification!.options[1]!.query,
+    unrestricted.context,
+  );
+  assert.equal(chosen.candidates[0]?.slotId, '12');
+});
+
+test('clearing one time boundary invalidates a confirmed slot and allows a new start', async () => {
+  const f = fixture();
+  f.data.rooms[0]!.timeSlots.push(slot('12', '14:00', '16:00'));
+  const result = await f.execute(
+    {
+      intent: 'find_seats',
+      clearFields: ['endTime'],
+      startTime: '14:00',
+    },
+    {
+      query: {
+        intent: 'find_seats',
+        date: '2026-12-02',
+        roomId: '1',
+        slotId: '11',
+        startTime: '10:00',
+        endTime: '12:00',
+      },
+    },
+  );
+  assert.equal(result.context.query?.endTime, undefined);
+  assert.deepEqual(
+    result.clarification?.options.map((o) => o.query.slotId),
+    ['12'],
+  );
+});
+
+test('clearing location rechecks availability and does not preserve an incompatible slot id', async () => {
+  const f = fixture();
+  f.data.rooms = [room(), room('2', '二号自习室')];
+  f.data.rooms[1]!.timeSlots = [slot('21', '14:00', '16:00')];
+  const result = await f.execute(
+    { intent: 'find_seats', clearFields: ['keyword'] },
+    {
+      query: {
+        intent: 'find_seats',
+        date: '2026-12-02',
+        keyword: '一号',
+        roomId: '1',
+        slotId: '11',
+      },
+    },
+  );
+  assert.deepEqual(
+    result.clarification?.options.map((o) => o.query.slotId),
+    ['11', '21'],
+  );
+  assert.equal(result.context.query?.date, '2026-12-02');
+  f.data.eligibility = {
+    allowed: false,
+    reasons: ['已达到预约上限'],
+    dailyLimit: 2,
+    activeCount: 2,
+  };
+  const denied = await f.execute({ intent: 'find_seats', clearFields: ['roomId'] }, result.context);
+  assert.equal(denied.candidates.length, 0);
+  assert.match(denied.answer, /预约上限/);
+});
+
+test('clearing positional and unsupported preferences does not resurrect them on follow-ups', async () => {
+  const f = fixture();
+  const blocked = await f.execute({
+    intent: 'find_seats',
+    date: '2026-12-02',
+    unsupportedPreference: '安静',
+    nearWindow: true,
+    strictPosition: true,
+    acceptRelative: true,
+  });
+  const relaxed = await f.execute(
+    {
+      intent: 'find_seats',
+      clearFields: ['unsupportedPreference', 'nearWindow'],
+      period: 'afternoon',
+    },
+    blocked.context,
+  );
+  assert.equal(relaxed.context.query?.unsupportedPreference, undefined);
+  assert.equal(relaxed.context.query?.nearWindow, undefined);
+  assert.equal(relaxed.context.query?.strictPosition, undefined);
+  assert.equal(relaxed.context.query?.acceptRelative, undefined);
+  assert.doesNotMatch(relaxed.answer, /安静|是否接受/);
+  const strictAgain = await f.execute(
+    { intent: 'find_seats', nearWindow: true, strictPosition: true },
+    relaxed.context,
+  );
+  assert.match(strictAgain.answer, /是否接受相对排序/);
+});
+
+test('clearing a reservation target or changing its location/time selects the matching owned record', async () => {
+  const f = fixture();
+  f.data.reservations = [
+    reservation(),
+    {
+      ...reservation('82'),
+      roomId: '2',
+      roomName: '二号自习室',
+      roomLocation: '2楼',
+      startAt: '2026-12-02T14:00:00+08:00',
+      endAt: '2026-12-02T16:00:00+08:00',
+    },
+  ];
+  const selected = await f.execute({
+    intent: 'reservations',
+    date: '2026-12-02',
+    reservationId: '81',
+  });
+  for (const input of [
+    { intent: 'reservations', keyword: '二号' },
+    { intent: 'reservations', roomId: '2' },
+    { intent: 'reservations', startTime: '14:00', endTime: '16:00' },
+    { intent: 'reservations', period: 'afternoon' },
+    { intent: 'reservations', clearFields: ['reservationId'], period: 'afternoon' },
+  ]) {
+    const result = await f.execute(input, selected.context);
+    assert.deepEqual(
+      result.reservations.map((r) => r.id),
+      ['82'],
+    );
+    assert.equal(result.context.query?.reservationId, undefined);
+  }
+  assert(f.data.actors.every((a) => a.id === '7' && a.role === 'student'));
+});
+
+test('own reservation periods exclude morning records and clearing the period restores all matches', async () => {
+  const f = fixture();
+  f.data.reservations = [
+    reservation(),
+    {
+      ...reservation('82'),
+      startAt: '2026-12-02T14:00:00+08:00',
+      endAt: '2026-12-02T16:00:00+08:00',
+    },
+  ];
+  const result = await f.execute({
+    intent: 'reservations',
+    date: '2026-12-02',
+    period: 'afternoon',
+  });
+  assert.deepEqual(
+    result.reservations.map((r) => r.id),
+    ['82'],
+  );
+  const all = await f.execute({ intent: 'reservations', clearFields: ['period'] }, result.context);
+  assert.deepEqual(
+    all.reservations.map((r) => r.id),
+    ['81', '82'],
+  );
 });

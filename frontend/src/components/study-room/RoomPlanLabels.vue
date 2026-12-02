@@ -11,6 +11,7 @@ const props = defineProps<{
   elements: LayoutElementInput[]
   seats: PlanLabelSeat[]
   visibleSeatIds: string[]
+  visibleElementIds?: string[]
 }>()
 
 const layer = ref<HTMLElement | null>(null)
@@ -18,7 +19,7 @@ const size = shallowRef({ width: 0, height: 0 })
 let observer: ResizeObserver | undefined
 let frame = 0
 const labels = computed(() =>
-  placePlanLabels(props.elements, props.seats, size.value, props.visibleSeatIds),
+  placePlanLabels(props.elements, props.seats, size.value, props.visibleSeatIds, props.visibleElementIds),
 )
 const callouts = computed(() => labels.value.filter((label) => label.anchor))
 const metrics = computed(() => planDisplayMetrics(size.value.width))
@@ -66,7 +67,7 @@ onBeforeUnmount(() => {
         top: `${label.y}px`,
         width: `${label.width}px`,
         height: `${label.height}px`,
-        fontSize: `${metrics.fontSize}px`,
+        fontSize: `${label.fontSize ?? metrics.fontSize}px`,
         lineHeight: `${label.height - 2}px`,
         transform: `translate(-50%, -50%) rotate(${label.rotation}deg)`,
       }"
@@ -111,7 +112,7 @@ onBeforeUnmount(() => {
 }
 .name-zone,
 .name-aisle {
-  border-color: #9aafa1;
+  border-color: transparent;
   color: #365843;
   background: #f7faf7;
 }
@@ -130,6 +131,13 @@ onBeforeUnmount(() => {
 .name-board {
   color: #415d4e;
   background: #eef5f0;
+}
+.name-table,
+.name-service,
+.name-shelf,
+.name-board {
+  padding-inline: 2px;
+  background: transparent;
 }
 .name-seat {
   z-index: 1;

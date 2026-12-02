@@ -88,6 +88,7 @@ onBeforeUnmount(stopObserving)
     append-to-body
     destroy-on-close
     class="room-plan-fullscreen"
+    modal-class="room-plan-fullscreen-mask"
     :title="`${title} · 座位平面图`"
     :show-close="false"
     :close-on-click-modal="false"
@@ -160,6 +161,15 @@ onBeforeUnmount(stopObserving)
   height: 100dvh;
   padding: 20px 24px;
   overflow: hidden;
+  background: var(--surface, #fff);
+}
+:global(.el-overlay.room-plan-fullscreen-mask) {
+  background: var(--surface, #fff);
+  transition: none !important;
+  animation: none !important;
+}
+:global(.room-plan-fullscreen-mask .el-overlay-dialog) {
+  background: var(--surface, #fff);
 }
 :global(.room-plan-fullscreen > .el-dialog__body) {
   display: flex;

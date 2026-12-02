@@ -44,6 +44,10 @@ export function seatDensity(count: number): SeatDensity {
   return 'regular'
 }
 
+export function seatCapacityScale(count: number): number {
+  return count > 200 ? Math.max(0.6, (200 / count) ** 0.6) : 1
+}
+
 export function zoomAroundPoint(
   currentZoom: number,
   delta: number,
@@ -329,17 +333,30 @@ export function seatRotationForLayout(
 ): number {
   let nearest: LayoutElementInput | null = null
   let nearestDistance = Number.POSITIVE_INFINITY
+  let localX = 0
+  let localY = 0
   for (const element of elements) {
     if (element.type !== 'table') continue
-    const dx = Math.abs(position.x - element.x) * 1.6
-    const dy = Math.abs(position.y - element.y)
-    if (dx > element.width * 0.8 + 0.07 || dy > element.height * 0.8 + 0.07) continue
-    const distance = Math.hypot(dx, dy)
+    const dx = (position.x - element.x) * 1.6
+    const dy = position.y - element.y
+    const angle = element.rotation * Math.PI / 180
+    const x = dx * Math.cos(angle) + dy * Math.sin(angle)
+    const y = -dx * Math.sin(angle) + dy * Math.cos(angle)
+    // Edge distance keeps seats at a long counter attached to that counter,
+    // even when another desk's center happens to be closer.
+    const distance = Math.hypot(
+      Math.max(0, Math.abs(x) - element.width * 0.8),
+      Math.max(0, Math.abs(y) - element.height / 2),
+    )
+    if (distance > 0.07) continue
     if (distance < nearestDistance) {
       nearest = element
       nearestDistance = distance
+      localX = x
+      localY = y
     }
   }
-  if (!nearest || nearest.height <= nearest.width) return 0
-  return position.x < nearest.x ? -90 : 90
+  if (!nearest) return 0
+  if (nearest.height <= nearest.width * 1.6) return nearest.rotation + (localY < 0 ? 0 : 180)
+  return nearest.rotation + (localX < 0 ? -90 : 90)
 }

@@ -12,9 +12,34 @@ import {
   nextSeatNumber,
   pointerToSeatPosition,
   seatDensity,
+  seatCapacityScale,
   seatRotationForLayout,
   zoomAroundPoint,
 } from '../src/utils/study-room-layout.ts'
+
+test('500 座椅子尺寸适配桌间距，同时保持 200 座及以下原有尺寸', () => {
+  assert.equal(seatCapacityScale(40), 1)
+  assert.equal(seatCapacityScale(200), 1)
+  assert.ok(24 * seatCapacityScale(500) / 960 < 0.018)
+  assert.ok(21 * seatCapacityScale(500) / 600 < 0.03)
+  assert.ok(seatCapacityScale(500) >= 0.6)
+})
+
+test('横向阅览桌两侧椅子相向摆放，靠窗单侧座位朝向窗台', () => {
+  const table = { id: 'table', type: 'table', x: 0.5, y: 0.5, width: 0.1, height: 0.02, rotation: 0 }
+  assert.equal(seatRotationForLayout({ x: 0.48, y: 0.48 }, [table]), 0)
+  assert.equal(seatRotationForLayout({ x: 0.48, y: 0.52 }, [table]), 180)
+})
+
+test('长桌两端的椅子按桌面边缘归属，不误认下一排桌子的中心', () => {
+  const tables = [
+    { id: 'counter', type: 'table', x: 0.165, y: 0.061, width: 0.19, height: 0.022, rotation: 0 },
+    { id: 'reading', type: 'table', x: 0.105, y: 0.166, width: 0.078, height: 0.024, rotation: 0 },
+  ]
+  assert.equal(seatRotationForLayout({ x: 0.0795, y: 0.085 }, tables), 180)
+  const rotated = { id: 'rotated', type: 'table', x: 0.5, y: 0.5, width: 0.2, height: 0.02, rotation: 90 }
+  assert.equal(seatRotationForLayout({ x: 0.52, y: 0.5 }, [rotated]), 90)
+})
 
 test('指针位置按底图实际显示区域换算成归一化坐标', () => {
   assert.deepEqual(

@@ -222,6 +222,45 @@ test('model identity injection fails validation before any business query', asyn
     await f.service.stop();
   }
 });
+
+test('a current location correction reaches the model and controlled clearFields reach the executor', async () => {
+  const correction = '不要限定图书馆了，所有自习室都可以，还是明天下午两点到四点';
+  const query = {
+    intent: 'find_seats',
+    clearFields: ['keyword'],
+    startTime: '14:00',
+    endTime: '16:00',
+  };
+  const f = fixture({
+    complete: async (messages, tools, signal) => {
+      assert.equal(messages.at(-1)?.role, 'user');
+      assert.equal(messages.at(-1)?.content, correction);
+      assert(messages.some((m) => m.role === 'system' && m.content?.includes('图书馆')));
+      const schema = tools[0]!.function.parameters as { properties: Record<string, unknown> };
+      assert(schema.properties.clearFields);
+      return toolModel('student_query', query).complete(messages, tools, signal);
+    },
+  });
+  f.setContext({
+    query: {
+      intent: 'find_seats',
+      date: '2026-12-03',
+      keyword: '图书馆',
+      roomId: '1',
+      slotId: '11',
+      nearWindow: true,
+      startTime: '14:00',
+      endTime: '16:00',
+    },
+  });
+  try {
+    await f.service.submit('student-1', f.id, correction, randomUUID(), async () => {});
+    assert.equal((await settled(f.tasks)).state, 'completed');
+    assert.deepEqual(f.calls, [{ owner: 'student-1', query }]);
+  } finally {
+    await f.service.stop();
+  }
+});
 test('choice ids resolve only from the owned conversation context', async () => {
   const f = fixture({
     complete: async () => {

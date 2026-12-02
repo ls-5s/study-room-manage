@@ -13,6 +13,7 @@ import {
   isSeatInsideAisle,
   pointerToSeatPosition,
   seatDensity,
+  seatCapacityScale,
   seatRotationForLayout,
   zoomAroundPoint,
 } from '../../utils/study-room-layout'
@@ -80,11 +81,18 @@ const ASPECT_RATIO = 1.6
 const fitWidth = computed(() => Math.max(320, viewportSize.width - 24))
 const fitHeight = computed(() => Math.max(240, viewportSize.height - 24))
 const baseScale = computed(() =>
-  Math.max(0.2, Math.min(fitWidth.value / 1200, fitHeight.value / 900)),
+  Math.max(0.2, Math.min(fitWidth.value / 1200, fitHeight.value / 750)),
 )
 const density = computed(() => seatDensity(props.seats.length))
 const hoveredSeatId = ref('')
 const focusedSeatId = ref('')
+const hoveredElementId = ref('')
+const focusedElementId = ref('')
+const visibleElementIds = computed(() => [
+  hoveredElementId.value,
+  focusedElementId.value,
+  props.selected?.kind === 'element' ? props.selected.id : '',
+].filter(Boolean))
 const visibleSeatIds = computed(() =>
   [
     props.selected?.kind === 'seat' ? props.selected.id : '',
@@ -102,8 +110,9 @@ const seatRotations = computed(
     ),
 )
 const stageStyle = computed(() => ({
+  '--seat-capacity-scale': seatCapacityScale(props.seats.length),
   width: `${Math.round(1200 * baseScale.value * props.zoom)}px`,
-  height: `${Math.round(900 * baseScale.value * props.zoom)}px`,
+  height: `${Math.round(750 * baseScale.value * props.zoom)}px`,
   aspectRatio: String(ASPECT_RATIO),
 }))
 const drawingPreview = computed(() =>
@@ -506,6 +515,10 @@ watch(
         }"
         :aria-label="`${layoutElementName(element)}，可拖动`"
         :title="layoutElementName(element)"
+        @pointerenter="hoveredElementId = element.id"
+        @pointerleave="hoveredElementId = ''"
+        @focus="focusedElementId = element.id"
+        @blur="focusedElementId = ''"
         @pointerdown="handleElementPointerDown($event, element)"
         @click.stop="selectElement(element)"
       />
@@ -547,7 +560,7 @@ watch(
           <path class="seat-legs" d="M8 24v2M24 24v2" />
         </svg>
       </button>
-      <RoomPlanLabels :elements="elements" :seats="labelSeats" :visible-seat-ids="visibleSeatIds" />
+      <RoomPlanLabels :elements="elements" :seats="labelSeats" :visible-seat-ids="visibleSeatIds" :visible-element-ids="visibleElementIds" />
     </div>
   </div>
 </template>
@@ -567,7 +580,7 @@ watch(
 
 .layout-stage {
   container-type: inline-size;
-  --seat-unit: clamp(0.25px, 0.104166667cqw, 3px);
+  --seat-unit: calc(clamp(0.25px, 0.104166667cqw, 3px) * var(--seat-capacity-scale, 1));
   position: relative;
   margin: 12px auto;
   overflow: hidden;
@@ -658,8 +671,8 @@ watch(
   position: absolute;
   z-index: 3;
   display: grid;
-  min-width: 10px;
-  min-height: 10px;
+  min-width: 0;
+  min-height: 0;
   place-items: center;
   padding: 0;
   border: 0;
@@ -783,33 +796,31 @@ watch(
 
 .element-aisle {
   z-index: 1;
-  border: 2px dashed #707672;
-  border-radius: 8px;
-  background:
-    repeating-linear-gradient(135deg, rgb(95 103 99 / 16%) 0 5px, transparent 5px 12px),
-    rgb(235 238 232 / 88%);
+  border: 1px dashed #adb8ae;
+  border-radius: 3px;
+  background: #e8ece6;
 }
 
 .element-zone {
   z-index: 1;
-  border: 2px dashed #5f7a69;
-  border-radius: 12px;
-  background: rgb(218 237 224 / 42%);
+  border: 1px solid #b4c7ba;
+  border-radius: 5px;
+  background: rgb(218 237 224 / 24%);
 }
 
 .element-board {
   overflow: visible;
-  border: 3px solid #6e7774;
-  border-radius: 3px;
+  border: 1px solid #6e7774;
+  border-radius: 1px;
   color: #415d4e;
   background: #eef5f0;
-  box-shadow: 0 3px 8px rgb(0 0 0 / 12%);
+  box-shadow: none;
 }
 
 .element-service {
   overflow: visible;
-  border: 2px solid #8a6f4d;
-  border-radius: 8px;
+  border: 1px solid #8a6f4d;
+  border-radius: 4px;
   color: #654b2e;
   background: linear-gradient(180deg, #faf6ee 0 68%, #e4d6bf 68% 100%);
   box-shadow: 0 3px 8px rgb(0 0 0 / 10%);
@@ -817,13 +828,11 @@ watch(
 
 .element-table {
   overflow: visible;
-  border: 2px solid #9b7b56;
-  border-radius: 12px;
+  border: 1px solid #9b7b56;
+  border-radius: 3px;
   color: #674b2e;
-  background: linear-gradient(180deg, #fbf6ed 0 70%, #e8dcc8 70% 100%);
-  box-shadow:
-    inset 0 0 0 4px rgb(255 255 255 / 42%),
-    0 3px 9px rgb(0 0 0 / 12%);
+  background: #f2e6d3;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%);
 }
 
 .element-shelf {

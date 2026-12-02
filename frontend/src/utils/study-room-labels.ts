@@ -1,4 +1,5 @@
 import type { LayoutElementInput } from '../types/study-room'
+import { seatCapacityScale } from './study-room-layout.ts'
 
 const names: Record<LayoutElementInput['type'], string> = {
   wall: '墙体',
@@ -44,6 +45,7 @@ export interface PlanLabel {
   width: number
   height: number
   rotation: number
+  fontSize?: number
   warning?: boolean
   restored?: boolean
   anchor?: { x: number; y: number }
@@ -87,37 +89,6 @@ function textWidth(text: string, fontSize: number) {
 
 function labelBounds(label: PlanLabel): Rectangle {
   return rotatedBounds(label.x, label.y, label.width, label.height, label.rotation)
-}
-
-function fitInside(
-  label: PlanLabel,
-  length: number,
-  thickness: number,
-  size: Size,
-  obstacles: Rectangle[],
-) {
-  const angle = (label.rotation * Math.PI) / 180
-  const along = Math.max(0, (length - label.width - 4) / 2)
-  const across = Math.max(0, (thickness - label.height) / 2)
-  for (const shift of [0, 0.5, -0.5, 1, -1]) {
-    for (const offset of [0, across, -across]) {
-      const candidate = {
-        ...label,
-        x: label.x + shift * along * Math.cos(angle) - offset * Math.sin(angle),
-        y: label.y + shift * along * Math.sin(angle) + offset * Math.cos(angle),
-      }
-      const rectangle = labelBounds(candidate)
-      if (
-        rectangle.x >= 2 &&
-        rectangle.y >= 2 &&
-        rectangle.x + rectangle.width <= size.width - 2 &&
-        rectangle.y + rectangle.height <= size.height - 2 &&
-        obstacles.every((obstacle) => intersection(rectangle, obstacle) < 0.01)
-      )
-        return candidate
-    }
-  }
-  return null
 }
 
 function findSpace(
@@ -165,9 +136,11 @@ export function placePlanLabels(
   seats: PlanLabelSeat[],
   size: Size,
   visibleSeatIds: string[],
+  visibleElementIds: string[] = [],
 ): PlanLabel[] {
   if (size.width < 20 || size.height < 20) return []
-  const { seatScale, fontSize, labelHeight } = planDisplayMetrics(size.width)
+  const { seatScale: baseSeatScale, fontSize, labelHeight } = planDisplayMetrics(size.width)
+  const seatScale = baseSeatScale * seatCapacityScale(seats.length)
   const dense = seats.length > 80
   const compact = seats.length > 40
   const icon = dense
@@ -210,11 +183,17 @@ export function placePlanLabels(
       .map((element) => bodies.get(element.id)!),
   ]
   const labels: PlanLabel[] = []
-  // Place furniture names first, then captions around architectural objects and zones.
+  const priority = (type: LayoutElementInput['type']) =>
+    insideTypes.has(type) ? 0 : type === 'zone' ? 1 : type === 'aisle' ? 3 : 2
+  // Room titles own their doorway caption space; passages can move their names
+  // along their own centerline, while staying attached to the same passage.
   for (const element of [...elements].sort(
-    (a, b) => Number(insideTypes.has(b.type)) - Number(insideTypes.has(a.type)),
+    (a, b) => priority(a.type) - priority(b.type),
   )) {
     const text = layoutElementName(element)
+    if (seats.length > 200 && !visibleElementIds.includes(element.id) && (
+      element.type === 'wall' || (element.type === 'door' && ['门', '房门'].includes(text))
+    )) continue
     const label: PlanLabel = {
       id: `element-${element.id}`,
       type: element.type,
@@ -229,32 +208,61 @@ export function placePlanLabels(
       const vertical = element.height * size.height > element.width * size.width
       label.rotation = element.rotation + (vertical ? -90 : 0)
       const available = vertical ? element.height * size.height : element.width * size.width
-      label.width = Math.max(12, Math.min(label.width, available - 8))
       const thickness = vertical ? element.width * size.width : element.height * size.height
-      const placement = fitInside(
-        label,
-        available,
-        thickness,
-        size,
-        obstacles.filter((obstacle) => obstacle !== bodies.get(element.id)),
-      )
-      if (placement) Object.assign(label, placement)
-      else {
-        label.anchor = { x: label.x, y: label.y }
-        label.rotation = 0
-        label.width = Math.min(textWidth(text, fontSize), size.width - 4)
-        Object.assign(
-          label,
-          findSpace(bodies.get(element.id)!, label.width, labelHeight, size, obstacles),
-        )
+      // An object's name belongs to its surface, even in a crowded plan.
+      label.width = Math.max(1, Math.min(label.width, available - 4))
+      label.height = Math.max(1, Math.min(labelHeight, thickness - 2))
+      label.fontSize = Math.max(1, Math.min(fontSize, label.height - 2))
+    } else if (element.type === 'zone') {
+      const bounds = bodies.get(element.id)!
+      label.fontSize = Math.min(fontSize, size.width / 120)
+      label.height = label.fontSize + 4
+      label.width = Math.max(1, Math.min(textWidth(text, label.fontSize), bounds.width - 8))
+      // Small enclosed rooms and shallow counter zones use the space directly
+      // above their top edge. Large reading zones reserve an internal header.
+      const above = bounds.height < size.height * 0.17
+      label.y = bounds.y + (above ? -label.height / 2 - 3 : label.height / 2)
+      label.y = Math.max(label.height / 2 + 2, label.y)
+    } else if (element.type === 'aisle') {
+      const vertical = element.height * size.height > element.width * size.width
+      const length = vertical ? element.height * size.height : element.width * size.width
+      const thickness = vertical ? element.width * size.width : element.height * size.height
+      label.rotation = element.rotation + (vertical ? -90 : 0)
+      label.width = Math.max(1, Math.min(label.width, length - 4))
+      label.height = Math.max(1, Math.min(label.height, thickness - 2))
+      label.fontSize = Math.max(1, Math.min(fontSize, label.height - 2))
+      const travel = Math.max(0, length - label.width - 6)
+      const angle = label.rotation * Math.PI / 180
+      for (const shift of [0, -0.25, 0.25, -0.4, 0.4, -0.5, 0.5]) {
+        const candidate = {
+          ...label,
+          x: element.x * size.width + shift * travel * Math.cos(angle),
+          y: element.y * size.height + shift * travel * Math.sin(angle),
+        }
+        if (obstacles.every(obstacle => intersection(labelBounds(candidate), obstacle) < 0.01)) {
+          Object.assign(label, candidate)
+          break
+        }
       }
     } else {
-      let anchor = bodies.get(element.id)!
-      if (element.type === 'zone' || element.type === 'aisle') {
-        // Use the top border as the caption anchor, not the whole empty region.
-        anchor = { ...anchor, height: 0 }
+      const bounds = bodies.get(element.id)!
+      if (element.type === 'window' && bounds.height > bounds.width) {
+        label.rotation = -90
+        label.width = Math.min(label.width, bounds.height)
+        label.x = element.x > 0.5
+          ? bounds.x + bounds.width + label.height / 2 + 3
+          : bounds.x - label.height / 2 - 3
+        label.x = Math.max(label.height / 2 + 2, Math.min(size.width - label.height / 2 - 2, label.x))
+        label.y = Math.max(label.width / 2 + 2, Math.min(size.height - label.width / 2 - 2, label.y))
+      } else {
+        // Architectural captions stay adjacent to their own structure, never
+        // migrate across chairs to an unrelated room looking for free space.
+        label.y = element.type === 'window' && element.y > 0.5
+          ? bounds.y + bounds.height + label.height / 2 + 3
+          : bounds.y - label.height / 2 - 3
+        label.x = Math.max(label.width / 2 + 2, Math.min(size.width - label.width / 2 - 2, label.x))
+        label.y = Math.max(label.height / 2 + 2, Math.min(size.height - label.height / 2 - 2, label.y))
       }
-      Object.assign(label, findSpace(anchor, label.width, labelHeight, size, obstacles))
     }
     labels.push(label)
     obstacles.push(labelBounds(label))

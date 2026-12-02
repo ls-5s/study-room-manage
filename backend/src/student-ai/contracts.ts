@@ -2,8 +2,24 @@ import type { AiScalar, AiTaskState } from '../ai/contracts.js';
 import type { ReservationSummaryView } from '../services/reservation.service.js';
 
 export type StudentIntent = 'find_seats' | 'reservations' | 'eligibility' | 'rules';
+export type StudentClearField =
+  | 'date'
+  | 'keyword'
+  | 'roomId'
+  | 'slotId'
+  | 'startTime'
+  | 'endTime'
+  | 'period'
+  | 'nearWindow'
+  | 'awayFromDoor'
+  | 'strictPosition'
+  | 'acceptRelative'
+  | 'reservationId'
+  | 'unsupportedPreference';
 export interface StudentQuery {
   intent: StudentIntent;
+  /** One-shot edits; consumed before saving context or generating choices. */
+  clearFields?: StudentClearField[];
   date?: string;
   keyword?: string;
   roomId?: string;

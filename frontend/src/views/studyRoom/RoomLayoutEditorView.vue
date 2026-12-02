@@ -24,7 +24,7 @@ import {
   watch,
 } from 'vue'
 import { onBeforeRouteLeave, RouterLink, useRoute } from 'vue-router'
-import { getAdminStudyRoom, saveRoomLayout } from '../../api/admin-room'
+import { getAdminStudyRoom, getGrandLibraryTemplate, saveRoomLayout } from '../../api/admin-room'
 import LayoutToolIcon from '../../components/study-room/LayoutToolIcon.vue'
 import RoomLayoutCanvas from '../../components/study-room/RoomLayoutCanvas.vue'
 import LayoutSeatBatchDialog from '../../components/study-room/LayoutSeatBatchDialog.vue'
@@ -95,6 +95,15 @@ const tableGroupConfig = shallowRef<TableGroupPlacement>({
 const zoom = ref(1)
 const loading = shallowRef(true)
 const saving = shallowRef(false)
+const loadingTemplate = shallowRef(false)
+const canApplyTemplate = computed(() =>
+  seats.value.length === 0 && elements.value.length === 0 && archivedSeats.value.length === 0,
+)
+const canRefreshLibraryTemplate = computed(() =>
+  room.value?.name === '中央图书馆 · 500席综合阅览中心' &&
+  room.value?.location === '中央图书馆 5F · 综合阅览层' &&
+  seats.value.length === 500 && archivedSeats.value.length === 0,
+)
 const error = shallowRef('')
 const dirty = shallowRef(false)
 const undoStack = shallowRef<EditorSnapshot[]>([])
@@ -251,6 +260,10 @@ function selectElement(element: LayoutElementInput | null) {
 }
 
 function addSeat(position: { x: number; y: number }) {
+  if (seats.value.length >= 500) {
+    ElMessage.warning('单个自习室最多保存 500 个座位')
+    return
+  }
   if (isSeatInsideAisle(position, elements.value)) {
     ElMessage.warning('过道区域不能放置座位')
     return
@@ -278,6 +291,41 @@ function configureBatch(config: SeatBatchPlacement) {
   batchConfig.value = config
   batchDialogOpen.value = false
   changeMode('batch')
+}
+
+async function applyLibraryTemplate() {
+  if ((!canApplyTemplate.value && !canRefreshLibraryTemplate.value) || loadingTemplate.value) return
+  loadingTemplate.value = true
+  try {
+    const template = await getGrandLibraryTemplate()
+    if (!canApplyTemplate.value && !canRefreshLibraryTemplate.value) return
+    const existing = new Map(seats.value.map(seat => [seat.seatNo, seat]))
+    if (existing.size && template.seats.some(seat => !existing.has(seat.seatNo))) {
+      ElMessage.warning('座位编号已调整，请保留当前布局并手动编辑')
+      return
+    }
+    rememberState()
+    const timestamp = Date.now()
+    seats.value = template.seats.map((seat, index) => ({
+      ...existing.get(seat.seatNo),
+      seatNo: seat.seatNo,
+      positionX: seat.positionX,
+      positionY: seat.positionY,
+      status: existing.get(seat.seatNo)?.status ?? seat.status,
+      remark: existing.get(seat.seatNo)?.remark ?? seat.remark ?? null,
+      clientId: existing.get(seat.seatNo)?.clientId ?? `new-${timestamp}-${index}`,
+    }))
+    elements.value = cloneElements(template.elements)
+    selected.value = null
+    changeMode('select')
+    zoom.value = 1
+    inspectorOpen.value = false
+    ElMessage.success('已生成 500 席图书馆布局，可逐个编辑；点击保存布局后生效')
+  } catch (cause) {
+    ElMessage.error(cause instanceof RequestError ? cause.message : '图书馆示例加载失败')
+  } finally {
+    loadingTemplate.value = false
+  }
 }
 
 function configureTableGroup(config: TableGroupPlacement) {
@@ -322,6 +370,10 @@ function addTableGroup(area: {
   start: { x: number; y: number }
   end: { x: number; y: number }
 }) {
+  if (elements.value.length >= 200) {
+    ElMessage.warning('单个自习室最多保存 200 个平面元素')
+    return
+  }
   const generated = generateTableGroupInBounds(
     area.start,
     area.end,
@@ -355,6 +407,10 @@ function addTableGroup(area: {
 }
 
 function addElement(element: LayoutElementInput) {
+  if (elements.value.length >= 200) {
+    ElMessage.warning('单个自习室最多保存 200 个平面元素')
+    return
+  }
   rememberState()
   const nextElement = { ...element, id: `${element.type}-${Date.now()}-${temporarySequence++}` }
   elements.value = [...elements.value, nextElement]
@@ -477,13 +533,17 @@ function deleteSelected() {
 
 function duplicateSelected() {
   if (selectedSeat.value) {
+    if (seats.value.length >= 500) {
+      ElMessage.warning('单个自习室最多保存 500 个座位')
+      return
+    }
     const source = selectedSeat.value
-    rememberState()
     const position = clampSeatPosition({
       x: source.positionX + 0.025,
       y: source.positionY + 0.025,
     })
     if (isSeatInsideAisle(position, elements.value)) return
+    rememberState()
     const clientId = `new-${Date.now()}-${temporarySequence++}`
     seats.value = [
       ...seats.value,
@@ -503,6 +563,10 @@ function duplicateSelected() {
     return
   }
   if (selectedElement.value) {
+    if (elements.value.length >= 200) {
+      ElMessage.warning('单个自习室最多保存 200 个平面元素')
+      return
+    }
     const source = selectedElement.value
     rememberState()
     const position = clampSeatPosition({ x: source.x + 0.025, y: source.y + 0.025 })
@@ -523,6 +587,10 @@ function nudgeSelected(deltaX: number, deltaY: number) {
       x: selectedSeat.value.positionX + deltaX,
       y: selectedSeat.value.positionY + deltaY,
     })
+    if (isSeatInsideAisle(position, elements.value)) {
+      ElMessage.warning('座位不能移入过道区域')
+      return
+    }
     rememberState()
     seats.value = seats.value.map((seat) =>
       seat.clientId === selectedSeat.value?.clientId
@@ -545,6 +613,10 @@ function nudgeSelected(deltaX: number, deltaY: number) {
 
 function restoreArchived(seat: Seat) {
   if (restoreIds.value.includes(seat.id)) return
+  if (seats.value.length >= 500) {
+    ElMessage.warning('单个自习室最多保存 500 个座位')
+    return
+  }
   if (isSeatInsideAisle({ x: seat.positionX, y: seat.positionY }, elements.value)) {
     ElMessage.warning('该座位原始位置位于过道内，请先调整过道区域')
     return
@@ -747,6 +819,13 @@ watch(
         </div>
       </div>
       <div class="header-actions">
+        <el-button
+          v-if="canApplyTemplate || canRefreshLibraryTemplate"
+          :loading="loadingTemplate"
+          @click="applyLibraryTemplate"
+        >
+          {{ canApplyTemplate ? '500席图书馆示例' : '更新图书馆示例布局' }}
+        </el-button>
         <span class="save-state" :class="{ dirty }">
           <i aria-hidden="true" />
           {{ saving ? '正在保存' : dirty ? '有未保存修改' : '已保存' }}
@@ -1322,7 +1401,8 @@ watch(
 
 <style scoped>
 .layout-workspace {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
   color: var(--text);
@@ -1331,6 +1411,7 @@ watch(
 
 .layout-header {
   display: flex;
+  flex-shrink: 0;
   min-height: 72px;
   align-items: center;
   justify-content: space-between;
@@ -1418,6 +1499,7 @@ watch(
 
 .editor-shell {
   display: grid;
+  flex: 1;
   min-height: 0;
   grid-template-rows: 50px minmax(0, 1fr);
 }
@@ -2078,6 +2160,7 @@ watch(
   .layout-header {
     align-items: flex-start;
     flex-direction: column;
+    gap: 12px;
     padding: 12px 16px;
   }
 

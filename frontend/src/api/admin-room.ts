@@ -3,6 +3,8 @@ import type {
   AdminStudyRoomPage,
   AdminStudyRoomDetail,
   AdminStudyRoomSummary,
+  LayoutElementInput,
+  LayoutSeatInput,
   SaveRoomLayoutInput,
   SaveRoomLayoutResult,
   RoomInput,
@@ -31,6 +33,13 @@ export async function getAdminStudyRooms(query: AdminRoomListQuery): Promise<Adm
 export async function getAdminStudyRoom(roomId: string): Promise<AdminStudyRoomDetail> {
   const response = await request.get(`/admin/study-rooms/${encodeURIComponent(roomId)}`)
   return envelopeData(response)
+}
+
+export async function getGrandLibraryTemplate(): Promise<{
+  seats: LayoutSeatInput[]
+  elements: LayoutElementInput[]
+}> {
+  return envelopeData(await request.get('/admin/study-rooms/templates/grand-library'))
 }
 
 export function getAdminStudyRoomOptions(): Promise<AdminStudyRoomSummary[]> {

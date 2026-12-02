@@ -26,6 +26,7 @@ import type { ViolationService, ViolationView } from '../services/violation.serv
 import type { OperationalSettingsService } from '../services/operational-settings.service.js';
 import type {
   StudentCandidate,
+  StudentClearField,
   StudentChoice,
   StudentContext,
   StudentQuery,
@@ -54,7 +55,22 @@ const strings = [
   'reservationId',
   'unsupportedPreference',
 ] as const;
-const fields = new Set<string>(['intent', ...booleans, ...strings]);
+const clearableFields = [
+  'date',
+  'keyword',
+  'roomId',
+  'slotId',
+  'startTime',
+  'endTime',
+  'period',
+  'nearWindow',
+  'awayFromDoor',
+  'strictPosition',
+  'acceptRelative',
+  'reservationId',
+  'unsupportedPreference',
+] as const satisfies readonly StudentClearField[];
+const fields = new Set<string>(['intent', ...booleans, ...strings, 'clearFields']);
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const idPattern = /^\d{1,20}$/;
 const PAGE_SIZE = 100;
@@ -73,6 +89,19 @@ export function parseStudentQuery(input: unknown): StudentQuery {
   if (Reflect.ownKeys(record).some((key) => typeof key !== 'string' || !fields.has(key)))
     invalid('学生查询包含不支持的字段');
   if (!intents.includes(record.intent as StudentQuery['intent'])) invalid('不支持的学生查询意图');
+  if (Object.hasOwn(record, 'clearFields')) {
+    const cleared = record.clearFields;
+    if (!Array.isArray(cleared) || !cleared.length || cleared.length > clearableFields.length)
+      invalid('clearFields 必须为非空的受控条件列表');
+    const unique = new Set<string>();
+    for (const key of cleared) {
+      if (typeof key !== 'string' || !clearableFields.includes(key as StudentClearField))
+        invalid('clearFields 包含不支持的条件');
+      if (unique.has(key)) invalid('clearFields 不可重复');
+      if (Object.hasOwn(record, key)) invalid(`不能同时清除和设置 ${key}`);
+      unique.add(key);
+    }
+  }
   for (const key of booleans) {
     if (Object.hasOwn(record, key) && typeof record[key] !== 'boolean')
       invalid(`${key} 必须为布尔值`);
@@ -104,6 +133,7 @@ export function parseStudentQuery(input: unknown): StudentQuery {
   )
     invalid('开始时间必须早于结束时间');
   const query = { ...record } as unknown as StudentQuery;
+  if (query.clearFields) query.clearFields = [...query.clearFields];
   if (query.keyword) query.keyword = query.keyword.trim();
   if (query.unsupportedPreference) query.unsupportedPreference = query.unsupportedPreference.trim();
   return query;
@@ -114,13 +144,22 @@ export const studentQueryTool: AiTool = {
   function: {
     name: 'student_query',
     description:
-      '只读查询当前登录学生的座位、本人预约、预约资格和规则。不可代替用户预约、取消或签到。首次找座必须明确日期；相对日期按服务器给定的上海今日解析：今天+0、明天+1、后天+2，本周/下周按周一开始；不明确则询问。date 仅传 YYYY-MM-DD，禁止猜测日期。没有时间则省略时间，让后端列出实际时段；上午/下午/晚上用 period。精确时间先匹配，覆盖时段必须由用户明确选择后回传 choice.query。slotId 仅使用后端返回的实际时段。严格靠窗或远离门需 strictPosition=true，用户接受相对排序后才能 acceptRelative=true；插座、安静等用 unsupportedPreference，不能擅自放宽。确认选项只能复用服务器给出的 query，不得自行生成身份或数据库查询。',
+      '只读查询当前登录学生的座位、本人预约、预约资格和规则。不可代替用户预约、取消或签到。首次找座必须明确日期；相对日期按服务器给定的上海今日解析：今天+0、明天+1、后天+2，本周/下周按周一开始；不明确则询问。date 仅传 YYYY-MM-DD，禁止猜测日期。没有时间则省略时间，让后端列出实际时段；上午/下午/晚上用 period。精确时间先匹配，覆盖时段必须由用户明确选择后回传 choice.query。slotId 仅使用后端返回的实际时段。严格靠窗或远离门需 strictPosition=true，用户接受相对排序后才能 acceptRelative=true；插座、安静等用 unsupportedPreference，不能擅自放宽。最新用户明确纠正优先于历史条件；明确取消条件必须用 clearFields，省略字段会继承旧值。地点不限用 ["keyword","roomId"]，时间不限用 ["startTime","endTime","period"]，不要求靠窗用 ["nearWindow"]，放弃安静等用 ["unsupportedPreference"]；未取消的日期、时间和偏好保留。clearFields 只执行本轮，不得重放旧清除指令，不可同时清除和设置同一字段。确认选项只能复用服务器给出的 query；同时修改条件时按最新要求提交修改及 clearFields。不得自行生成身份或数据库查询。',
     parameters: {
       type: 'object',
       additionalProperties: false,
       required: ['intent'],
       properties: {
         intent: { type: 'string', enum: [...intents] },
+        clearFields: {
+          type: 'array',
+          minItems: 1,
+          maxItems: clearableFields.length,
+          uniqueItems: true,
+          items: { type: 'string', enum: [...clearableFields] },
+          description:
+            '用户明确取消的旧条件，仅本轮执行。清除 keyword 连带取消 roomId/slotId；清除时间连带取消 slotId。保留其他条件，不得与同名新值一起传。',
+        },
         date: {
           type: 'string',
           pattern: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.source,
@@ -145,9 +184,11 @@ export const studentQueryTool: AiTool = {
 };
 
 function inherit(input: StudentQuery, context: StudentContext): StudentQuery {
+  const { clearFields, ...update } = input;
   // An offered choice is a complete server snapshot. In particular, accepting a
   // relaxation must not resurrect the unsupported preference from the old query.
   if (
+    !clearFields &&
     context.pendingChoices?.some((c) => {
       const keys = Object.keys(c.query) as (keyof StudentQuery)[];
       return (
@@ -156,11 +197,13 @@ function inherit(input: StudentQuery, context: StudentContext): StudentQuery {
       );
     })
   )
-    return input;
+    return update;
   const prior =
     context.query?.intent === input.intent ? { ...context.query } : { intent: input.intent };
   delete prior.next;
-  if (input.date !== undefined && input.date !== prior.date) {
+  delete prior.clearFields;
+  const cleared = new Set(clearFields);
+  if (cleared.has('date') || (update.date !== undefined && update.date !== prior.date)) {
     if (prior.slotId) {
       delete prior.startTime;
       delete prior.endTime;
@@ -168,19 +211,49 @@ function inherit(input: StudentQuery, context: StudentContext): StudentQuery {
     delete prior.slotId;
     delete prior.reservationId;
   }
-  if (input.keyword !== undefined && input.keyword !== prior.keyword) {
+  if (
+    cleared.has('keyword') ||
+    (update.keyword !== undefined && update.keyword !== prior.keyword)
+  ) {
     delete prior.roomId;
     delete prior.slotId;
+    delete prior.reservationId;
   }
-  if (input.roomId !== undefined && input.roomId !== prior.roomId) delete prior.slotId;
-  if (input.startTime !== undefined || input.endTime !== undefined || input.period !== undefined)
+  if (cleared.has('roomId') || (update.roomId !== undefined && update.roomId !== prior.roomId)) {
+    if (update.roomId !== undefined && update.roomId !== prior.roomId) delete prior.keyword;
     delete prior.slotId;
-  if (input.period !== undefined) {
+    delete prior.reservationId;
+  }
+  if (cleared.has('slotId')) delete prior.reservationId;
+  if (
+    update.startTime !== undefined ||
+    update.endTime !== undefined ||
+    update.period !== undefined ||
+    cleared.has('startTime') ||
+    cleared.has('endTime') ||
+    cleared.has('period')
+  ) {
+    delete prior.slotId;
+    delete prior.reservationId;
+  }
+  if (update.period !== undefined) {
     delete prior.startTime;
     delete prior.endTime;
   }
-  if (input.startTime !== undefined || input.endTime !== undefined) delete prior.period;
-  return parseStudentQuery({ ...prior, ...input });
+  if (
+    update.startTime !== undefined ||
+    update.endTime !== undefined ||
+    cleared.has('startTime') ||
+    cleared.has('endTime')
+  )
+    delete prior.period;
+  for (const key of cleared) delete prior[key];
+  const query = { ...prior, ...update };
+  if (!query.nearWindow && !query.awayFromDoor) {
+    delete query.strictPosition;
+    delete query.acceptRelative;
+  }
+  return parseStudentQuery(query);
 }
 
 type PublicRoom = Awaited<ReturnType<StudyRoomService['getPublicRoom']>>;
@@ -197,7 +270,10 @@ function slotOrder(a: SlotOption, b: SlotOption): number {
   );
 }
 
-function matchesPeriod(slot: Slot, period: NonNullable<StudentQuery['period']>): boolean {
+function matchesPeriod(
+  slot: Pick<Slot, 'startTime' | 'endTime'>,
+  period: NonNullable<StudentQuery['period']>,
+): boolean {
   const range = {
     morning: ['00:00', '12:00'],
     afternoon: ['12:00', '18:00'],
@@ -368,7 +444,15 @@ export class StudentBusinessQueries implements StudentQueryExecutor {
               r.roomLocation.includes(query.keyword)) &&
             (!query.startTime ||
               toBusinessText(new Date(r.startAt)).slice(-5) === query.startTime) &&
-            (!query.endTime || toBusinessText(new Date(r.endAt)).slice(-5) === query.endTime),
+            (!query.endTime || toBusinessText(new Date(r.endAt)).slice(-5) === query.endTime) &&
+            (!query.period ||
+              matchesPeriod(
+                {
+                  startTime: toBusinessText(new Date(r.startAt)).slice(-5),
+                  endTime: toBusinessText(new Date(r.endAt)).slice(-5),
+                },
+                query.period,
+              )),
         );
         if (reservations.length === 1)
           reservations = [await this.services.reservations.getDetail(actor, reservations[0]!.id)];

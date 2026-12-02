@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import type { RequestHandler } from 'express';
 import type { createStudyRoomController } from '../controllers/study-room.controller.js';
+import { createGrandLibraryLayout } from '../lib/grand-library-layout.js';
+import { success } from '../types/api.js';
 import {
   createRoomValidation,
   createSeatBatchValidation,
@@ -22,6 +24,9 @@ export function createAdminRoomRouter(dependencies: {
   router.use('/admin/seats', dependencies.authenticate, dependencies.requireAdmin);
 
   router.get('/admin/study-rooms', dependencies.controller.listAdmin);
+  router.get('/admin/study-rooms/templates/grand-library', (_request, response) => {
+    response.json(success(createGrandLibraryLayout(), '图书馆示例已读取'));
+  });
   router.get('/admin/study-rooms/:roomId', dependencies.controller.getAdmin);
   router.post('/admin/study-rooms', ...createRoomValidation, dependencies.controller.createRoom);
   router.patch(

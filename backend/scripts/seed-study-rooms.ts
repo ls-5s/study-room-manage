@@ -7,6 +7,12 @@ import {
   type LibraryDemoLayout,
 } from '../src/lib/library-study-room-layout.js';
 import { addBusinessDays, formatSeatNumber, toBusinessDate } from '../src/lib/study-room-time.js';
+import {
+  createGrandLibraryLayout,
+  GRAND_LIBRARY_NAME,
+  GRAND_LIBRARY_LOCATION,
+  GRAND_LIBRARY_DESCRIPTION,
+} from '../src/lib/grand-library-layout.js';
 import { createAuthenticationModels } from '../src/models/index.js';
 import { createReservationModels } from '../src/models/reservation-models.js';
 import { createStudyRoomModels } from '../src/models/study-room-models.js';
@@ -33,6 +39,22 @@ const libraryLayout = createLibraryStudyRoomLayout();
 const refreshDemoLayout = process.argv.includes('--refresh-demo-layout');
 
 const rooms: readonly SeedRoom[] = [
+  {
+    name: GRAND_LIBRARY_NAME,
+    location: GRAND_LIBRARY_LOCATION,
+    description: GRAND_LIBRARY_DESCRIPTION,
+    status: 'closed',
+    rows: 10,
+    columns: 50,
+    prefix: 'LIB500',
+    skip: new Set(),
+    layout: createGrandLibraryLayout(),
+    slots: [
+      { label: '上午阅览', startTime: '08:00', endTime: '12:00' },
+      { label: '下午阅览', startTime: '14:00', endTime: '18:00' },
+      { label: '晚间自习', startTime: '19:00', endTime: '21:00' },
+    ],
+  },
   {
     name: '图书馆三层自习室',
     location: '图书馆 3F-301',
