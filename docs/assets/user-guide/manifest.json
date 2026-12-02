@@ -1,9 +1,9 @@
 {
   "updatedOn": "2026-12-02",
-  "total": 78,
-  "currentCaptures": 23,
+  "total": 85,
+  "currentCaptures": 30,
   "historicalRetained": 55,
-  "room": "图书馆四层 · 200席综合阅览室",
+  "room": "200席综合阅览室与500席综合阅览中心（各图分别注明）",
   "images": [
     {
       "number": 1,
@@ -830,30 +830,30 @@
       "file": "74-student-ai-workspace.png",
       "width": 1600,
       "height": 1100,
-      "sha256": "456850a76dfd0eb7bc203cf6fd0413ec802452b13eac5b96d52d46833e40ac9e",
+      "sha256": "a370d9612c899b47acb49c5915810e47f5191a15f31e570d1349c90b1348d4ec",
       "status": "current-capture",
-      "capturedAt": "2026-12-02T11:00:35.829567+08:00",
+      "capturedAt": "2026-12-02T15:11:48.394376+08:00",
       "route": "/ai-assistant",
       "viewport": {
         "width": 1600,
         "height": 1100
       },
-      "note": "当前页面，未提交业务修改"
+      "note": "当前学生助手首页；重新拍摄以匹配新会话和当前导航"
     },
     {
       "number": 75,
       "file": "75-student-ai-rules.png",
       "width": 1600,
       "height": 1100,
-      "sha256": "da2e2fd036554072ef39e1960bcb56878d5910849ada7276ece51db92c1f3ac5",
+      "sha256": "4cbae3dfc850642cd4787d3c3ba7645e7d7cf63c06989466c403f02aac775b83",
       "status": "current-capture",
-      "capturedAt": "2026-12-02T11:00:37.104751+08:00",
-      "route": "/ai-assistant",
+      "capturedAt": "2026-12-02T15:11:48.617856+08:00",
+      "route": "/ai-assistant?rules=1",
       "viewport": {
         "width": 1600,
         "height": 1100
       },
-      "note": "当前页面，未提交业务修改"
+      "note": "无需模型的当前系统规则；数值以拍摄时配置为准"
     },
     {
       "number": 76,
@@ -899,6 +899,133 @@
         "height": 1100
       },
       "note": "真实供应商与本地数据库返回200席阅览室的三个候选；未提交预约"
+    },
+    {
+      "number": 79,
+      "file": "79-grand-library-editor.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "24371e30e313ef789d572d4a38272fb4ee8d5011f1a4608823673e90f14e33a8",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:11:46.175276+08:00",
+      "route": "/admin/study-rooms/240/layout",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实500席房间布局；只读查看，未保存或重置布局"
+    },
+    {
+      "number": 80,
+      "file": "80-grand-library-student.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "c53dc7acfedf7841c31e59f3180586f168c2cc45744fbe45bd9615a8d02241ce",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:18:17.703211+08:00",
+      "route": "/study-rooms/240?date=2026-12-03&slotId=194",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "学生端500席全屏平面图，2026-12-03实际时段；按真实视口取景，未创建预约"
+    },
+    {
+      "number": 81,
+      "file": "81-student-ai-current-result.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "2474447177ea0101cfd50e54666e0668d5744cf410457a5b0cfc7318666b7f1a",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:11:53.352135+08:00",
+      "route": "/ai-assistant",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实模型和数据库查询，保留实际澄清或候选状态"
+    },
+    {
+      "number": 82,
+      "file": "82-student-ai-change-condition.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "d8852b129598bd9e82bec465228578f9cdbb99ab3d6ceb3ea97559379f061941",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:11:57.222468+08:00",
+      "route": "/ai-assistant",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实追问：清除靠窗偏好并保留其余条件；结果以页面为准"
+    },
+    {
+      "number": 83,
+      "file": "83-student-ai-booking-guidance.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "f37bc512ef9c30089250c66655a9541eb6fdac17853a189822fab974a59e1d28",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:12:00.154439+08:00",
+      "route": "/ai-assistant",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实按主题预约指导，明确由学生本人确认提交"
+    },
+    {
+      "number": 84,
+      "file": "84-student-ai-grand-library-candidates.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "82afffe17732aa3a62b10cd49ab7016f99c73367b5f60ec5e5bf7e49324d8c18",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:15:30.027955+08:00",
+      "route": "/ai-assistant",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实短关键词查询及实际时段选项；候选不锁座，未创建预约"
+    },
+    {
+      "number": 85,
+      "file": "85-student-ai-return-navigation.png",
+      "width": 1600,
+      "height": 1900,
+      "sha256": "d2161022d2f38b2011c0bbff6cfad1c1d1127026f57e5c23c3eb04d42451766f",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:18:19.128633+08:00",
+      "route": "/study-rooms/240?date=2026-12-03&slotId=194&seatId=22013&from=student-ai",
+      "viewport": {
+        "width": 1600,
+        "height": 1900
+      },
+      "note": "推荐座位详情与返回AI对话入口；大视口完整展示平面图，未提交预约"
     }
-  ]
+  ],
+  "rooms": [
+    "图书馆四层 · 200席综合阅览室",
+    "中央图书馆 · 500席综合阅览中心"
+  ],
+  "latestRefresh": {
+    "date": "2026-12-02",
+    "replaced": [
+      74,
+      75
+    ],
+    "added": [
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85
+    ],
+    "sourceCommit": "c13081a",
+    "notes": "真实本地页面及模型/数据库；保留名称未匹配提示；创建并保留学生AI示例会话，未创建预约或修改布局"
+  }
 }

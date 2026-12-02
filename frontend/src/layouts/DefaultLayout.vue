@@ -606,6 +606,11 @@ watch(
 .mobile-navigation-drawer .el-drawer__body {
   padding: 0;
   overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.mobile-navigation-drawer .el-drawer__body::-webkit-scrollbar {
+  display: none;
 }
 
 .mobile-navigation-drawer .el-drawer__header {

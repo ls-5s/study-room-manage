@@ -100,10 +100,11 @@ export class DeepSeekModel implements AiModel {
             if (
               !Number.isInteger(delta.index) ||
               delta.index < 0 ||
-              delta.index > 6 ||
               (delta.type && delta.type !== 'function')
             )
               throw new AiFailure('AI_INVALID_RESPONSE', '模型工具调用格式不正确。');
+            if (delta.index > 6)
+              throw new AiFailure('AI_BUDGET_EXCEEDED', '查询步骤超过本轮上限，请拆分问题。');
             const call = calls.get(delta.index) ?? {
               id: '',
               type: 'function' as const,
@@ -166,8 +167,10 @@ export class DeepSeekModel implements AiModel {
       const rawCalls = choice.message.tool_calls;
       let calls: AiToolCall[] | undefined;
       if (rawCalls !== undefined) {
-        if (!Array.isArray(rawCalls) || rawCalls.length > 7)
+        if (!Array.isArray(rawCalls))
           throw new AiFailure('AI_INVALID_RESPONSE', '模型工具调用格式不正确。');
+        if (rawCalls.length > 7)
+          throw new AiFailure('AI_BUDGET_EXCEEDED', '查询步骤超过本轮上限，请拆分问题。');
         calls = rawCalls.map((item: unknown) => {
           const call = item as Partial<AiToolCall>;
           if (

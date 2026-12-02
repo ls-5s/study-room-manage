@@ -99,3 +99,22 @@ test('provider stream missing DONE or truncated output fails without a report', 
     await assert.rejects(() => model.complete([], [], new AbortController().signal));
   }
 });
+
+test('valid tool calls beyond the query budget report a budget error rather than malformed data', async () => {
+  const text = frame({
+    choices: [{ delta: { tool_calls: [{
+      index: 7, id: 'call-eight', type: 'function',
+      function: { name: 'query_business', arguments: '{}' },
+    }] }, finish_reason: 'tool_calls' }],
+  }) + frame('[DONE]');
+  const model = new DeepSeekModel(
+    { ...readAiConfig({}), apiKey: 'mock' },
+    (async () => new Response(stream(text), {
+      headers: { 'Content-Type': 'text/event-stream' },
+    })) as typeof fetch,
+  );
+  await assert.rejects(
+    () => model.complete([], [], new AbortController().signal),
+    (error: unknown) => error instanceof Error && 'code' in error && error.code === 'AI_BUDGET_EXCEEDED',
+  );
+});
