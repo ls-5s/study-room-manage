@@ -2,6 +2,20 @@ import type { AiScalar, AiTaskState } from './ai'
 import type { ReservationSummary } from './reservation'
 
 export type StudentIntent = 'find_seats' | 'reservations' | 'eligibility' | 'rules'
+export type StudentRuleTopic =
+  | 'overview'
+  | 'capabilities'
+  | 'unsupported'
+  | 'booking'
+  | 'booking_confirmation'
+  | 'booking_limits'
+  | 'cancellation'
+  | 'system_cancellation'
+  | 'privacy'
+  | 'time_range'
+  | 'check_in'
+  | 'violations'
+  | 'seat_preferences'
 export type StudentClearField =
   | 'date'
   | 'keyword'
@@ -18,6 +32,8 @@ export type StudentClearField =
   | 'unsupportedPreference'
 export interface StudentQuery {
   intent: StudentIntent
+  ruleTopic?: StudentRuleTopic
+  minutesFromStart?: number
   clearFields?: StudentClearField[]
   date?: string
   keyword?: string

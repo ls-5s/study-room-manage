@@ -38,6 +38,7 @@ const {
   owner,
   toRef(() => selectedId),
   toRef(() => enabled),
+  () => emit('updated'),
 )
 const { task, active, error: taskError, reconnecting, cancelling, retry, cancel } = tasks
 const draft = shallowRef('')

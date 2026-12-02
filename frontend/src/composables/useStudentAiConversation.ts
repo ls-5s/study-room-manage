@@ -14,6 +14,7 @@ export function useStudentAiConversation(
   owner: string,
   selectedId: Readonly<Ref<string | null>>,
   enabled: Readonly<Ref<boolean>>,
+  onSettled?: () => void,
 ) {
   const conversation = shallowRef<StudentConversation | null>(null)
   const messages = shallowRef<StudentMessage[]>([])
@@ -144,6 +145,7 @@ export function useStudentAiConversation(
     sending.value = true
     error.value = ''
     let accepted = false
+    let submissionError = ''
     try {
       const value = await sendStudentMessage(id, submission, controller.signal)
       if (currentEpoch !== epoch) return false
@@ -167,7 +169,8 @@ export function useStudentAiConversation(
       accepted = true
     } catch (cause) {
       if (currentEpoch !== epoch) return false
-      error.value = cause instanceof Error ? cause.message : '发送结果待确认'
+      submissionError = cause instanceof Error ? cause.message : '发送结果待确认'
+      error.value = submissionError
       if (
         cause instanceof RequestError &&
         cause.httpStatus &&
@@ -179,7 +182,10 @@ export function useStudentAiConversation(
     } finally {
       if (currentEpoch === epoch) sending.value = false
     }
-    if (currentEpoch === epoch) await refresh()
+    if (currentEpoch === epoch) {
+      await refresh()
+      if (currentEpoch === epoch && submissionError) error.value = submissionError
+    }
     return accepted
   }
   watch(tasks.task, (value) => {
@@ -194,6 +200,7 @@ export function useStudentAiConversation(
         context: value.result?.context ?? conversation.value.context,
       }
       void refresh(page.value)
+      onSettled?.()
     }
   })
   watch(

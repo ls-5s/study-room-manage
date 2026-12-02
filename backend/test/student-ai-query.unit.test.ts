@@ -69,6 +69,7 @@ function fixture() {
     restrictionUntil: null as string | null,
     violationCount: 0,
     settings: structuredClone(OPERATIONAL_SETTINGS_DEFAULTS),
+    settingsReads: 0,
     actors: [] as { id: string; role: string }[],
     intervals: [] as ({ startAt: Date; endAt: Date } | undefined)[],
     pages: [] as number[],
@@ -178,7 +179,12 @@ function fixture() {
     rooms: rooms as unknown as StudyRoomService,
     reservations: reservations as unknown as ReservationService,
     violations: violations as unknown as ViolationService,
-    settings: { getAll: async () => data.settings } as unknown as OperationalSettingsService,
+    settings: {
+      getAll: async () => {
+        data.settingsReads++;
+        return data.settings;
+      },
+    } as unknown as OperationalSettingsService,
     now: () => now,
   });
   const execute = (query: unknown, context: StudentContext = {}) =>
@@ -422,6 +428,341 @@ test('rules combine live settings and code-defined checkin windows', async () =>
   assert.match(result.answer, /15.*分钟/);
   assert.equal(result.facts.summary, result.answer);
   assert(!JSON.stringify(result).includes('https://'));
+});
+
+test('first-time booking guidance gives steps instead of unrelated rules', async () => {
+  const f = fixture();
+  const result = await f.execute({ intent: 'rules', ruleTopic: 'booking' });
+  assert.match(result.answer, /1[.、].*自习室首页/);
+  assert.match(result.answer, /2[.、].*日期.*时段.*座位/);
+  assert.match(result.answer, /3[.、].*确认.*预约/);
+  assert.match(result.answer, /我的预约/);
+  assert.match(result.answer, /不能.*代.*预约/);
+  assert.match(result.answer, /室友.*本人账号/);
+  assert.doesNotMatch(result.answer, /中断宽限|有效违约达到|平面标注/);
+  assert.equal(result.candidates.length, 0);
+  assert.equal(result.reservations.length, 0);
+  assert.equal(f.data.seatsRead, 0);
+  assert.equal(f.data.actors.length, 0);
+});
+
+test('capabilities help explains four supported tasks with examples instead of rule thresholds', async () => {
+  const f = fixture();
+  const result = await f.execute({ intent: 'rules', ruleTopic: 'capabilities' });
+  assert.match(result.answer, /找.*座位/);
+  assert.match(result.answer, /本人预约.*签到状态/);
+  assert.match(result.answer, /预约资格.*违约.*限制/);
+  assert.match(result.answer, /解释.*规则/);
+  assert.match(result.answer, /比如|例如/);
+  assert.match(result.answer, /明天.*图书馆/);
+  assert.match(result.answer, /本人操作/);
+  assert(result.answer.length <= 250);
+  assert.doesNotMatch(result.answer, /每日最多|有效违约达到|中断宽限|查到|已为你预约/);
+  assert.deepEqual(Object.keys(result.facts), ['summary']);
+  assert.equal(result.facts.summary, result.answer);
+  assert.deepEqual(result.candidates, []);
+  assert.deepEqual(result.reservations, []);
+  assert.equal(result.clarification, undefined);
+  assert.equal(f.data.settingsReads, 0);
+  assert.equal(f.data.actors.length, 0);
+  assert.equal(f.data.pages.length, 0);
+});
+
+test('unsupported requests receive a brief scope explanation without business data or outside answers', async () => {
+  const f = fixture();
+  const help = await f.execute({ intent: 'rules', ruleTopic: 'capabilities' });
+  const result = await f.execute({ intent: 'rules', ruleTopic: 'unsupported' }, help.context);
+  assert.match(result.answer, /超出.*范围|不支持/);
+  assert.match(result.answer, /自习室/);
+  assert.match(result.answer, /作业.*天气.*闲聊/);
+  assert.match(result.answer, /可以问|比如|例如/);
+  assert(result.answer.length <= 250);
+  assert.doesNotMatch(result.answer, /每日最多|签到窗口|有效违约达到|查到|天气晴|积分结果/);
+  assert.deepEqual(Object.keys(result.facts), ['summary']);
+  assert.deepEqual(result.candidates, []);
+  assert.deepEqual(result.reservations, []);
+  assert.equal(result.clarification, undefined);
+  assert.equal(result.context.query?.ruleTopic, 'unsupported');
+  assert.equal(f.data.settingsReads, 0);
+  assert.equal(f.data.actors.length, 0);
+});
+
+test('help and unsupported topics do not replace later rule questions or the complete overview API', async () => {
+  const f = fixture();
+  const unsupported = await f.execute({ intent: 'rules', ruleTopic: 'unsupported' });
+  const checkIn = await f.execute(
+    { intent: 'rules', ruleTopic: 'check_in', minutesFromStart: 10 },
+    unsupported.context,
+  );
+  assert.match(checkIn.answer, /^可以.*迟到 10 分钟/);
+  const overview = await f.execute({ intent: 'rules' }, unsupported.context);
+  const explicitOverview = await f.execute({ intent: 'rules', ruleTopic: 'overview' });
+  assert.equal(overview.answer, explicitOverview.answer);
+  assert.match(overview.answer, /每日最多.*签到窗口.*违约.*取消/);
+  assert.equal(overview.facts.dailyLimit, 2);
+  assert.equal(overview.context.query?.ruleTopic, undefined);
+});
+
+test('help topics use the controlled rules schema without accepting hypothetical time or free text', () => {
+  const properties = studentQueryTool.function.parameters.properties as Record<
+    string,
+    { enum?: string[] }
+  >;
+  for (const ruleTopic of ['capabilities', 'unsupported']) {
+    assert.deepEqual(parseStudentQuery({ intent: 'rules', ruleTopic }), {
+      intent: 'rules',
+      ruleTopic,
+    });
+    assert(properties.ruleTopic?.enum?.includes(ruleTopic));
+    for (const input of [
+      { intent: 'rules', ruleTopic, minutesFromStart: 10 },
+      { intent: 'rules', ruleTopic, answer: '高数答案或实时天气' },
+      ...['find_seats', 'reservations', 'eligibility'].map((intent) => ({ intent, ruleTopic })),
+    ])
+      assert.throws(() => parseStudentQuery(input));
+  }
+});
+
+test('check-in timing answers hypothetical early and late arrivals with inclusive boundaries', async () => {
+  const f = fixture();
+  for (const { minutes, verdict } of [
+    { minutes: 10, verdict: /^可以[，。]/ },
+    { minutes: 15, verdict: /^可以[，。]/ },
+    { minutes: 16, verdict: /^不能[，。]/ },
+    { minutes: -60, verdict: /^不能[，。]/ },
+    { minutes: -31, verdict: /^不能[，。]/ },
+    { minutes: -30, verdict: /^可以[，。]/ },
+    { minutes: 0, verdict: /^可以[，。]/ },
+  ]) {
+    const result = await f.execute({
+      intent: 'rules',
+      ruleTopic: 'check_in',
+      minutesFromStart: minutes,
+    });
+    assert.match(result.answer, verdict, `arrival offset ${minutes}`);
+    assert.match(result.answer, /开始前 30 分钟.*开始后 15 分钟/);
+    assert.match(result.answer, /预约.*待签到/);
+    assert.doesNotMatch(result.answer, /每日最多|平面标注|已为你签到|你已违约/);
+  }
+  assert.equal(f.data.actors.length, 0, 'hypothetical timing must not read personal records');
+});
+
+test('cancellation timing distinguishes before start from the exact start and after', async () => {
+  const f = fixture();
+  for (const [minutes, verdict] of [
+    [-60, /^可以[，。]/],
+    [0, /^不能[，。]/],
+    [10, /^不能[，。]/],
+  ] as const) {
+    const result = await f.execute({
+      intent: 'rules',
+      ruleTopic: 'cancellation',
+      minutesFromStart: minutes,
+    });
+    assert.match(result.answer, verdict);
+    assert.match(result.answer, /待签到/);
+    assert.match(result.answer, /已签到.*不支持取消/);
+    assert.doesNotMatch(result.answer, /已为你取消|每日最多|靠窗/);
+  }
+});
+
+test('booking limits answer the requested date directly without granting personal eligibility', async () => {
+  const f = fixture();
+  for (const [date, verdict] of [
+    ['2026-12-08', /^2026-12-08 在当前开放日期范围内/],
+    ['2026-12-09', /^2026-12-09 尚未开放/],
+    ['2026-12-01', /^2026-12-01 已经过去/],
+  ] as const) {
+    const result = await f.execute({ intent: 'rules', ruleTopic: 'booking_limits', date });
+    assert.match(result.answer, verdict);
+    assert.doesNotMatch(result.answer, /你可以预约|已为你/);
+  }
+});
+
+test('room names tolerate omitted spaces, ASCII case and full-width letters without broadening unrelated names', async () => {
+  const f = fixture();
+  f.data.rooms[0]!.name = '教学楼 A203 自习室';
+  for (const keyword of ['教学楼A203', '教学楼ａ２０３', '教学楼 a203 自习室']) {
+    const result = await f.execute({ intent: 'find_seats', date: '2026-12-02', keyword });
+    assert(result.clarification, keyword);
+    assert.doesNotMatch(result.answer, /没有找到/);
+  }
+  const missing = await f.execute({
+    intent: 'find_seats',
+    date: '2026-12-02',
+    keyword: '教学楼B203',
+  });
+  assert.match(missing.answer, /没有找到/);
+});
+
+test('privacy and system cancellation questions receive focused guidance without assuming personal facts', async () => {
+  const f = fixture();
+  const privacy = await f.execute({ intent: 'rules', ruleTopic: 'privacy' });
+  assert.match(privacy.answer, /当前登录账号/);
+  assert.match(privacy.answer, /其他同学/);
+  assert.doesNotMatch(privacy.answer, /每日最多|签到窗口/);
+  const cancellation = await f.execute({ intent: 'rules', ruleTopic: 'system_cancellation' });
+  assert.match(cancellation.answer, /中断.*取消.*不计违约/);
+  assert.match(cancellation.answer, /具体.*记录/);
+  assert.doesNotMatch(cancellation.answer, /你的预约已|你已违约/);
+  assert.equal(f.data.actors.length, 0);
+});
+
+test('facility guidance names the requested unverified facility', async () => {
+  const f = fixture();
+  const result = await f.execute({
+    intent: 'rules',
+    ruleTopic: 'seat_preferences',
+    unsupportedPreference: '无线网和空调',
+  });
+  assert.match(result.answer, /无法.*核验.*无线网和空调/);
+  assert.doesNotMatch(result.answer, /超出.*范围/);
+});
+
+test('invalid or ambiguous time order asks for clarification without querying seats', async () => {
+  const f = fixture();
+  const result = await f.execute({ intent: 'rules', ruleTopic: 'time_range' });
+  assert.match(result.answer, /开始时间.*早于.*结束时间/);
+  assert.match(result.answer, /上午.*下午.*晚上/);
+  assert.equal(f.data.seatsRead, 0);
+});
+
+test('violation guidance explains appeal steps and exposes the existing feedback entry', async () => {
+  const f = fixture();
+  const result = await f.execute({ intent: 'rules', ruleTopic: 'violations' });
+  assert.match(result.answer, /不能.*撤销.*违约/);
+  assert.match(result.answer, /反馈工单.*预约编号.*管理员.*核查/);
+  assert.deepEqual(result.links, [{ label: '反馈工单', path: '/feedback' }]);
+});
+
+test('booking confirmation explains that the assistant has not created a reservation', async () => {
+  const f = fixture();
+  const result = await f.execute({ intent: 'rules', ruleTopic: 'booking_confirmation' });
+  assert.match(result.answer, /没有.*创建预约/);
+  assert.match(result.answer, /确认页.*提交/);
+  assert.doesNotMatch(result.answer, /迟到|预约已取消|已为你预约/);
+  assert.equal(f.data.actors.length, 0);
+});
+
+test('rule topics use current quota and violation settings without claiming personal eligibility', async () => {
+  const f = fixture();
+  Object.assign(f.data.settings.reservation, { advanceDays: 3, dailyLimit: 5 });
+  Object.assign(f.data.settings.violation, { threshold: 4, restrictionDays: 9 });
+  const limits = await f.execute({ intent: 'rules', ruleTopic: 'booking_limits' });
+  assert.match(limits.answer, /2026-12-02.*2026-12-04/);
+  assert.match(limits.answer, /5.*次/);
+  assert.match(limits.answer, /待签到.*已签到/);
+  assert.doesNotMatch(limits.answer, /你还可以预约|限制预约 9 天|签到窗口/);
+  const violations = await f.execute({ intent: 'rules', ruleTopic: 'violations' }, limits.context);
+  assert.match(violations.answer, /4.*次.*9.*天/);
+  assert.match(violations.answer, /后台.*处理/);
+  assert.match(violations.answer, /中断.*30.*分钟.*取消.*不计违约/);
+  assert.doesNotMatch(violations.answer, /你已违约|每日最多|靠窗/);
+  const cancellation = await f.execute({ intent: 'rules', ruleTopic: 'cancellation' });
+  assert.match(cancellation.answer, /我的预约.*取消/);
+  assert.match(cancellation.answer, /开始前/);
+  assert.match(cancellation.answer, /不能代.*取消/);
+  assert.match(cancellation.answer, /开始前.*取消.*不计违约/);
+  const checkIn = await f.execute({ intent: 'rules', ruleTopic: 'check_in' });
+  assert.match(checkIn.answer, /扫码/);
+  assert.match(checkIn.answer, /不能代.*签到/);
+  const position = await f.execute({ intent: 'rules', ruleTopic: 'seat_preferences' });
+  assert.match(position.answer, /相对排序/);
+  assert.match(position.answer, /无法验证.*插座.*安静/);
+});
+
+test('unsupported adjacent seats describe the requested condition without unrelated examples', async () => {
+  const f = fixture();
+  const result = await f.execute({
+    intent: 'find_seats',
+    date: '2026-12-02',
+    unsupportedPreference: '两个相邻座位',
+  });
+  assert.match(result.answer, /无法.*核验.*两个相邻座位/);
+  assert.doesNotMatch(result.answer, /插座|噪声|安静/);
+  assert(result.clarification);
+  assert.equal(result.candidates.length, 0);
+});
+
+test('accepting a covering slot calculates check-in from its full start rather than requested arrival', async () => {
+  const f = fixture();
+  f.data.requestedDate = '2026-12-03';
+  f.data.rooms[0]!.timeSlots = [slot('11', '08:00', '12:00')];
+  const covering = await f.execute({
+    intent: 'find_seats',
+    date: '2026-12-03',
+    startTime: '09:30',
+    endTime: '11:30',
+  });
+  assert.match(covering.answer, /签到.*完整.*开始/);
+  const selected = await f.execute(covering.clarification!.options[0]!.query, covering.context);
+  assert.match(selected.answer, /签到截止 08:15/);
+  assert.match(selected.answer, /完整.*开始.*晚到.*不.*顺延/);
+  assert.doesNotMatch(selected.answer, /签到截止 09:45/);
+});
+
+test('each rules question replaces the topic and offset while generic rules remain complete', async () => {
+  const f = fixture();
+  const early = await f.execute({
+    intent: 'rules',
+    ruleTopic: 'check_in',
+    minutesFromStart: -60,
+  });
+  const checkIn = await f.execute({ intent: 'rules', ruleTopic: 'check_in' }, early.context);
+  assert.equal(checkIn.context.query?.minutesFromStart, undefined);
+  assert.doesNotMatch(checkIn.answer, /^不能/);
+  const cancellation = await f.execute(
+    { intent: 'rules', ruleTopic: 'cancellation' },
+    early.context,
+  );
+  assert.equal(cancellation.context.query?.minutesFromStart, undefined);
+  const overview = await f.execute({ intent: 'rules' }, early.context);
+  assert.equal(overview.context.query?.ruleTopic, undefined);
+  assert.equal(overview.context.query?.minutesFromStart, undefined);
+  assert.match(overview.answer, /每日最多.*签到窗口.*违约.*取消.*相对排序/);
+  const search = await f.execute({ intent: 'find_seats' }, early.context);
+  assert.equal(search.context.query?.ruleTopic, undefined);
+  assert.equal(search.context.query?.minutesFromStart, undefined);
+  assert.match(search.answer, /日期/);
+});
+
+test('rules schema validates bounded hypothetical minutes and rejects cross-intent parameters', () => {
+  assert.deepEqual(
+    parseStudentQuery({ intent: 'rules', ruleTopic: 'check_in', minutesFromStart: -60 }),
+    { intent: 'rules', ruleTopic: 'check_in', minutesFromStart: -60 },
+  );
+  for (const minutes of [-1440, 1440])
+    assert.doesNotThrow(() =>
+      parseStudentQuery({ intent: 'rules', ruleTopic: 'check_in', minutesFromStart: minutes }),
+    );
+  for (const input of [
+    { intent: 'rules', ruleTopic: 'invented' },
+    { intent: 'rules', ruleTopic: null },
+    ...[-1441, 1441, 0.5, NaN, Infinity, '10', null, undefined].map((minutesFromStart) => ({
+      intent: 'rules',
+      ruleTopic: 'check_in',
+      minutesFromStart,
+    })),
+    { intent: 'rules', minutesFromStart: 10 },
+    { intent: 'rules', ruleTopic: 'booking', minutesFromStart: 10 },
+    ...['find_seats', 'reservations', 'eligibility'].map((intent) => ({
+      intent,
+      ruleTopic: 'check_in',
+      minutesFromStart: 10,
+    })),
+    { intent: 'rules', ruleTopic: 'check_in', checkInAfterMinutes: 100 },
+    { intent: 'rules', ruleTopic: 'check_in', answer: '任何时间都能签到' },
+  ]) {
+    assert.throws(() => parseStudentQuery(input), /./, JSON.stringify(input));
+  }
+  const properties = studentQueryTool.function.parameters.properties as Record<
+    string,
+    { type?: string; minimum?: number; maximum?: number; enum?: string[] }
+  >;
+  assert(properties.ruleTopic?.enum?.includes('booking'));
+  assert.equal(properties.minutesFromStart?.type, 'integer');
+  assert.equal(properties.minutesFromStart?.minimum, -1440);
+  assert.equal(properties.minutesFromStart?.maximum, 1440);
 });
 
 test('reservation selection is owner scoped and distinguishes checkin states', async () => {

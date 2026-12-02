@@ -2,6 +2,20 @@ import type { AiScalar, AiTaskState } from '../ai/contracts.js';
 import type { ReservationSummaryView } from '../services/reservation.service.js';
 
 export type StudentIntent = 'find_seats' | 'reservations' | 'eligibility' | 'rules';
+export type StudentRuleTopic =
+  | 'overview'
+  | 'capabilities'
+  | 'unsupported'
+  | 'booking'
+  | 'booking_confirmation'
+  | 'booking_limits'
+  | 'cancellation'
+  | 'system_cancellation'
+  | 'privacy'
+  | 'time_range'
+  | 'check_in'
+  | 'violations'
+  | 'seat_preferences';
 export type StudentClearField =
   | 'date'
   | 'keyword'
@@ -18,6 +32,10 @@ export type StudentClearField =
   | 'unsupportedPreference';
 export interface StudentQuery {
   intent: StudentIntent;
+  /** Rules only; resolved afresh for each question rather than inherited. */
+  ruleTopic?: StudentRuleTopic;
+  /** Hypothetical check-in/cancellation time: negative before start, positive after. */
+  minutesFromStart?: number;
   /** One-shot edits; consumed before saving context or generating choices. */
   clearFields?: StudentClearField[];
   date?: string;

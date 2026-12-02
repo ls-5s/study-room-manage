@@ -9,6 +9,7 @@ import RoomPlanFullscreen from '../../components/study-room/RoomPlanFullscreen.v
 import TimeSlotPicker from '../../components/study-room/TimeSlotPicker.vue'
 import type { SeatMapResult, SeatMapSeat, StudyRoomDetail, TimeSlot } from '../../types/study-room'
 import { RequestError } from '../../utils/request'
+import { studentEntryNavigation } from '../../utils/student-ai'
 import {
   addDays,
   businessToday,
@@ -19,6 +20,7 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+const entryNavigation = computed(() => studentEntryNavigation(route.query))
 const roomId = computed(() => String(route.params.id))
 const today = businessToday()
 const bookingWindowDays = shallowRef(7)
@@ -83,7 +85,11 @@ async function loadSeats() {
       if (requestedSeat && route.query.slotId === slot.id) {
         const target = result.seats.find((seat) => seat.id === requestedSeat)
         if (target) selectedSeat.value = target
-        targetWarning.value = !target ? '推荐座位已失效，请重新选择' : target.status !== 'available' ? '推荐座位当前不可预约，请重新选择' : ''
+        targetWarning.value = !target
+          ? '推荐座位已失效，请重新选择'
+          : target.status !== 'available'
+            ? '推荐座位当前不可预约，请重新选择'
+            : ''
       }
     }
   } catch (cause) {
@@ -117,8 +123,11 @@ async function loadRoom() {
       (slot) => slot.status === 'active' && !isSlotStarted(date.value, slot.startTime, now.value),
     )
     const requestedSlot = typeof route.query.slotId === 'string' ? route.query.slotId : ''
-    const firstAvailable = requestedSlot ? available.find((slot) => slot.id === requestedSlot) : available[0]
-    if (requestedSlot && !firstAvailable) targetWarning.value = '推荐时段已失效或已经开始，请手动选择其他时段'
+    const firstAvailable = requestedSlot
+      ? available.find((slot) => slot.id === requestedSlot)
+      : available[0]
+    if (requestedSlot && !firstAvailable)
+      targetWarning.value = '推荐时段已失效或已经开始，请手动选择其他时段'
     if (firstAvailable) {
       selectedSlot.value = firstAvailable
       await loadSeats()
@@ -142,7 +151,13 @@ function selectSeat(seat: SeatMapSeat) {
 }
 
 function goToReservation() {
-  if (!selectedSlot.value || !selectedSeat.value || selectedSeat.value.status !== 'available' || !room.value) return
+  if (
+    !selectedSlot.value ||
+    !selectedSeat.value ||
+    selectedSeat.value.status !== 'available' ||
+    !room.value
+  )
+    return
   now.value = new Date()
   if (disabledSlotIds.value.has(selectedSlot.value.id)) return
   void router.push({
@@ -152,6 +167,7 @@ function goToReservation() {
       slotId: selectedSlot.value.id,
       seatId: selectedSeat.value.id,
       date: date.value,
+      ...entryNavigation.value.query,
     },
   })
 }
@@ -189,9 +205,9 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="detail-page page-shell" aria-labelledby="room-title">
-    <RouterLink class="back-link" to="/home">
+    <RouterLink class="back-link" :to="entryNavigation.path">
       <el-icon><ArrowLeft /></el-icon>
-      返回自习室列表
+      {{ entryNavigation.label }}
     </RouterLink>
 
     <el-alert v-if="roomError" type="error" :title="roomError" :closable="false" show-icon>
@@ -200,7 +216,13 @@ onBeforeUnmount(() => {
       </template>
     </el-alert>
 
-    <el-alert v-if="targetWarning" type="warning" :title="targetWarning" :closable="false" show-icon />
+    <el-alert
+      v-if="targetWarning"
+      type="warning"
+      :title="targetWarning"
+      :closable="false"
+      show-icon
+    />
 
     <div v-loading="loadingRoom" class="detail-loading">
       <template v-if="room">
@@ -329,7 +351,12 @@ onBeforeUnmount(() => {
           </div>
           <el-button
             type="primary"
-            :disabled="!selectedSeat || selectedSeat.status !== 'available' || !selectedSlot || disabledSlotIds.has(selectedSlot.id)"
+            :disabled="
+              !selectedSeat ||
+              selectedSeat.status !== 'available' ||
+              !selectedSlot ||
+              disabledSlotIds.has(selectedSlot.id)
+            "
             @click="goToReservation"
           >
             前往预约

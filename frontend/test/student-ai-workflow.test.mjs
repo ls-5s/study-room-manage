@@ -19,6 +19,7 @@ test('学生助手 API 和恢复流程', async (t) => {
   globalThis.sessionStorage = sessionStorage
   const server = await createServer({
     configFile: false,
+    cacheDir: 'node_modules/.vite-student-ai-test',
     root: fileURLToPath(new globalThis.URL('..', import.meta.url)),
     server: { middlewareMode: true, watch: null },
     appType: 'custom',
@@ -216,6 +217,55 @@ test('学生助手 API 和恢复流程', async (t) => {
     mounted.unmount()
   })
 
+  await t.test('任务结束通知会话历史刷新，澄清、完成、失败和停止均清除处理中状态', async () => {
+    for (const state of ['needs_clarification', 'completed', 'failed', 'cancelled']) {
+      let current = task('running')
+      let settled = 0
+      let push
+      handler = (config) => {
+        if (config.url.includes('/tasks/')) return current
+        if (config.url.endsWith('/messages')) return { items: [], total: 0, page: 1, pageSize: 20 }
+        return conversation(current.state === 'running' ? 'task1' : null)
+      }
+      globalThis.fetch = async (_url, options) =>
+        new globalThis.Response(
+          new globalThis.ReadableStream({
+            start(controller) {
+              push = (value) => {
+                current = value
+                controller.enqueue(
+                  new globalThis.TextEncoder().encode(
+                    `event: task\ndata: ${JSON.stringify(value)}\n\n`,
+                  ),
+                )
+              }
+              options.signal.addEventListener('abort', () => controller.close(), { once: true })
+            },
+          }),
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        )
+      const mounted = mount(() =>
+        useStudentAiConversation(
+          'history-settled-owner',
+          shallowRef('conversation1'),
+          shallowRef(true),
+          () => settled++,
+        ),
+      )
+      try {
+        await flush()
+        assert.equal(mounted.value.busy.value, true)
+        assert.equal(settled, 0)
+        push(task(state))
+        await flush()
+        assert.equal(mounted.value.busy.value, false)
+        assert.equal(settled, 1, `${state} must refresh the conversation history`)
+      } finally {
+        mounted.unmount()
+      }
+    }
+  })
+
   await t.test('停止任务发送取消操作并中止 SSE；终态之后不再重连或提交消息', async (sub) => {
     calls = []
     handler = (config) => (config.url.endsWith('/cancel') ? task('cancelled') : task('running'))
@@ -255,6 +305,29 @@ test('学生助手 API 和恢复流程', async (t) => {
     )
     mounted.unmount()
     sub.mock.timers.reset()
+  })
+
+  await t.test('发送被限流后核对记录仍保留错误提示，允许稍后重新发送', async () => {
+    calls = []
+    handler = (config) => {
+      if (config.method === 'post')
+        throw new RequestError('business', {
+          httpStatus: 429,
+          message: '查询提交过于频繁，请一分钟后重试',
+        })
+      if (config.url.endsWith('/messages')) return { items: [], total: 0, page: 1, pageSize: 20 }
+      return conversation()
+    }
+    const mounted = mount(() =>
+      useStudentAiConversation('limited-owner', shallowRef('conversation1'), shallowRef(true)),
+    )
+    await flush()
+    assert.equal(await mounted.value.send('明天下午还有座吗'), false)
+    assert.match(mounted.value.error.value, /过于频繁.*一分钟/)
+    assert.equal(mounted.value.pending.value, null)
+    assert.equal(mounted.value.busy.value, false)
+    assert.equal(calls.filter((call) => call.method === 'post').length, 1)
+    mounted.unmount()
   })
 
   await t.test('不确定发送持久保留同一幂等编号；GET 全分页核对找到任务后解除阻塞', async () => {

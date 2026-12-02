@@ -23,7 +23,10 @@ import type {
   ReservationSummaryView,
 } from '../services/reservation.service.js';
 import type { ViolationService, ViolationView } from '../services/violation.service.js';
-import type { OperationalSettingsService } from '../services/operational-settings.service.js';
+import type {
+  OperationalSettingsService,
+  OperationalSettingsView,
+} from '../services/operational-settings.service.js';
 import type {
   StudentCandidate,
   StudentClearField,
@@ -33,10 +36,32 @@ import type {
   StudentQueryExecutor,
   StudentReservationCard,
   StudentResult,
+  StudentRuleTopic,
 } from './contracts.js';
 import { rankSeats, roundRobin, stableCompare } from './ranking.js';
 
 const intents = ['find_seats', 'reservations', 'eligibility', 'rules'] as const;
+const ruleTopics = [
+  'overview',
+  'capabilities',
+  'unsupported',
+  'booking',
+  'booking_confirmation',
+  'booking_limits',
+  'cancellation',
+  'system_cancellation',
+  'privacy',
+  'time_range',
+  'check_in',
+  'violations',
+  'seat_preferences',
+] as const satisfies readonly StudentRuleTopic[];
+const assistanceAnswers = {
+  capabilities:
+    '我能帮你找可用座位、查本人预约和签到状态、查预约资格与违约限制，以及解释预约和签到规则。比如：“明天下午图书馆有空位吗？”或“迟到十分钟还能签到吗？”预约、取消和签到需要你本人操作。',
+  unsupported:
+    '这个请求超出了我的服务范围。我只处理自习室找座、本人预约查询、预约资格与违约限制查询，以及预约和签到规则说明，不能提供学科作业解答、天气查询或一般闲聊。你可以问我：“明天下午图书馆有空位吗？”',
+};
 const booleans = [
   'nearWindow',
   'awayFromDoor',
@@ -70,7 +95,14 @@ const clearableFields = [
   'reservationId',
   'unsupportedPreference',
 ] as const satisfies readonly StudentClearField[];
-const fields = new Set<string>(['intent', ...booleans, ...strings, 'clearFields']);
+const fields = new Set<string>([
+  'intent',
+  ...booleans,
+  ...strings,
+  'clearFields',
+  'ruleTopic',
+  'minutesFromStart',
+]);
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const idPattern = /^\d{1,20}$/;
 const PAGE_SIZE = 100;
@@ -89,6 +121,21 @@ export function parseStudentQuery(input: unknown): StudentQuery {
   if (Reflect.ownKeys(record).some((key) => typeof key !== 'string' || !fields.has(key)))
     invalid('学生查询包含不支持的字段');
   if (!intents.includes(record.intent as StudentQuery['intent'])) invalid('不支持的学生查询意图');
+  if (Object.hasOwn(record, 'ruleTopic')) {
+    if (record.intent !== 'rules' || !ruleTopics.includes(record.ruleTopic as StudentRuleTopic))
+      invalid('规则主题仅支持 rules 意图下的受控主题');
+  }
+  if (Object.hasOwn(record, 'minutesFromStart')) {
+    if (
+      record.intent !== 'rules' ||
+      !['check_in', 'cancellation'].includes(String(record.ruleTopic)) ||
+      typeof record.minutesFromStart !== 'number' ||
+      !Number.isInteger(record.minutesFromStart) ||
+      record.minutesFromStart < -1440 ||
+      record.minutesFromStart > 1440
+    )
+      invalid('minutesFromStart 仅支持签到或取消规则，须为 -1440 至 1440 的整数分钟');
+  }
   if (Object.hasOwn(record, 'clearFields')) {
     const cleared = record.clearFields;
     if (!Array.isArray(cleared) || !cleared.length || cleared.length > clearableFields.length)
@@ -151,6 +198,19 @@ export const studentQueryTool: AiTool = {
       required: ['intent'],
       properties: {
         intent: { type: 'string', enum: [...intents] },
+        ruleTopic: {
+          type: 'string',
+          enum: [...ruleTopics],
+          description:
+            '仅 rules 使用。capabilities：能做什么/一般使用帮助；unsupported：学科作业、天气、闲聊等超出自习室服务范围的请求；booking：新手预约步骤及要求代订；booking_limits：日期范围/每日额度；cancellation：如何取消及要求代取消；check_in：签到方法/提前迟到假设及要求代签到；violations：一般违约规则；seat_preferences：位置及偏好能力；overview：完整规则。每轮重新判断，不继承旧主题；个人预约状态或取消原因用 reservations，个人违约/限制用 eligibility。',
+        },
+        minutesFromStart: {
+          type: 'integer',
+          minimum: -1440,
+          maximum: 1440,
+          description:
+            '仅 rules 且 ruleTopic=check_in/cancellation。用户假设的相对预约开始时间，提前为负，迟到为正，刚开始为 0；迟到十分钟=10，提前一小时=-60。只转换用户明确给出的分钟/小时，不能猜测，不能传规则阈值或个人状态。',
+        },
         clearFields: {
           type: 'array',
           minItems: 1,
@@ -185,6 +245,9 @@ export const studentQueryTool: AiTool = {
 
 function inherit(input: StudentQuery, context: StudentContext): StudentQuery {
   const { clearFields, ...update } = input;
+  // Rule questions are independent: missing topic means the complete rule overview,
+  // and a new topic or question must not reuse an old hypothetical arrival time.
+  if (input.intent === 'rules') return parseStudentQuery(update);
   // An offered choice is a complete server snapshot. In particular, accepting a
   // relaxation must not resurrect the unsupported preference from the old query.
   if (
@@ -257,6 +320,11 @@ function inherit(input: StudentQuery, context: StudentContext): StudentQuery {
 }
 
 type PublicRoom = Awaited<ReturnType<StudyRoomService['getPublicRoom']>>;
+const normalizedRoomText = (value: string) =>
+  value.normalize('NFKC').replace(/\s+/gu, '').toLowerCase();
+const matchesRoomKeyword = (name: string, location: string, keyword: string) =>
+  normalizedRoomText(name).includes(normalizedRoomText(keyword)) ||
+  normalizedRoomText(location).includes(normalizedRoomText(keyword));
 type Slot = PublicRoom['timeSlots'][number];
 type SlotOption = { room: PublicRoom; slot: Slot };
 
@@ -348,6 +416,79 @@ function reservationExplanation(reservation: ExplainedReservation, now: Date): s
   }
 }
 
+function rulesAnswer(query: StudentQuery, settings: OperationalSettingsView, now: Date): string {
+  const r = settings.reservation;
+  const v = settings.violation;
+  const window = `签到窗口为开始前 ${CHECK_IN_BEFORE_MINUTES} 分钟至开始后 ${CHECK_IN_AFTER_MINUTES} 分钟（包含两端）。`;
+  const cancellation = '只有尚未开始、仍为待签到的预约可以由本人取消；已签到的预约不支持取消。';
+  const position = '靠窗、远离门只依据平面标注作本室相对排序，无法验证插座或安静程度。';
+  const minutes = query.minutesFromStart;
+  const relativeTime =
+    minutes === undefined
+      ? ''
+      : minutes < 0
+        ? `提前 ${-minutes} 分钟`
+        : minutes > 0
+          ? `迟到 ${minutes} 分钟`
+          : '预约刚开始时';
+  const topic = query.ruleTopic ?? 'overview';
+  switch (topic) {
+    case 'capabilities':
+    case 'unsupported':
+      return assistanceAnswers[topic];
+    case 'booking':
+      return `可以按这几步预约：\n1. 打开“自习室首页”，找到想去的自习室。\n2. 选择日期、实际开放时段和可用座位。\n3. 核对信息后，由你确认提交预约；成功后到“我的预约”查看记录。\n目前可选含今天在内的 ${r.advanceDays} 天，每日最多 ${r.dailyLimit} 次有效预约，时段必须尚未开始且不能与已有预约重叠。${window}\n我不能代你预约，也不能替室友占座；室友需要使用本人账号预约。`;
+    case 'booking_limits': {
+      const firstDate = toBusinessDate(now);
+      const lastDate = addBusinessDays(firstDate, r.advanceDays - 1);
+      const verdict = !query.date
+        ? ''
+        : query.date < firstDate
+          ? `${query.date} 已经过去，不能预约。`
+          : query.date > lastDate
+            ? `${query.date} 尚未开放，当前不能预约，也不能提前占座。`
+            : `${query.date} 在当前开放日期范围内；能否预约还要核查实际时段、余座和你的预约资格。`;
+      return `${verdict}目前按上海时间开放含今天在内的 ${r.advanceDays} 天，即 ${firstDate} 至 ${lastDate}。每个预约日期最多 ${r.dailyLimit} 次有效预约，待签到和已签到的预约计入额度，已取消的预约不占额度；同一时间不能重复预约，只能选择尚未开始的完整开放时段。助手不能修改预约额度。这是通用额度，你本人还剩多少次需要按具体日期查询预约资格。`;
+    }
+    case 'privacy':
+      return '我只按当前登录账号查询本人的预约、违约和限制记录，不能替你查看其他同学的记录，也不能读取账号密码或导出用户手机号。其他同学使用自己的账号也不能通过我查询你的个人记录。不要把账号交给别人使用；管理员在其权限范围内可以处理预约事务。';
+    case 'system_cancellation':
+      return `系统取消需要区分具体原因。如果签到状态任务发生中断，超过签到截止后的 ${NO_SHOW_GRACE_MINUTES} 分钟宽限，系统会取消预约而不计违约。其他取消原因不能据此推断；具体原因和是否关联违约应查询本人的预约详情和违约记录。`;
+    case 'cancellation': {
+      const verdict =
+        minutes === undefined
+          ? '取消要在预约开始前操作。'
+          : minutes < 0
+            ? `可以，${relativeTime}尚未开始，前提是预约仍为待签到。`
+            : `不能，${relativeTime}已经到达或超过开始时间，学生不能自行取消，请联系管理员。`;
+      return `${verdict}${cancellation}在开始前按规则取消的预约不计违约，但不会清除已有违约或限制。打开“我的预约”，找到对应预约后选择取消并确认。我不能代你取消预约。若想查某条预约为什么被取消，需要查询该预约的实际记录。`;
+    }
+    case 'check_in': {
+      const verdict =
+        minutes === undefined
+          ? ''
+          : minutes < -CHECK_IN_BEFORE_MINUTES
+            ? `不能，${relativeTime}还没到签到时间，要等到开始前 ${CHECK_IN_BEFORE_MINUTES} 分钟。`
+            : minutes > CHECK_IN_AFTER_MINUTES
+              ? `不能，${relativeTime}已超过签到截止时间；是否记为违约需以后台处理和本人记录为准。`
+              : `可以，${relativeTime}仍在允许的签到时间内。`;
+      return `${verdict}${window}前提是你本人的预约仍为待签到，并使用对应自习室的有效签到码。打开“我的预约”，进入对应预约扫码签到，也可在该页面上传二维码图片或粘贴签到数据。我不能代你签到，也不接收签到凭证；某条预约当前能否签到，以它的实际状态和签到窗口为准。`;
+    }
+    case 'violations':
+      return `未在签到窗口内签到的待签到预约，由后台状态任务处理为失约；不要仅凭迟到就认定某条记录已经违约。有效违约达到 ${v.threshold} 次将限制预约 ${v.restrictionDays} 天；已撤销的记录不计入有效次数，已有生效限制以账号记录为准。若状态任务中断、超过签到截止后的 ${NO_SHOW_GRACE_MINUTES} 分钟宽限，系统会取消该预约而不计违约。本人是否被限制、何时恢复，需要查询本人的违约及限制记录。我不能删除或撤销违约，也不能解除限制；如有异议，请到“反馈工单”说明预约编号和情况，由管理员核查。`;
+    case 'seat_preferences':
+      return query.unsupportedPreference
+        ? `目前无法可靠核验“${query.unsupportedPreference}”，不能保证这些设施或环境条件。可以查看自习室公开说明，或向管理员确认后再预约。${position}`
+        : position;
+    case 'time_range':
+      return '开始时间必须早于结束时间。请把上午、下午或晚上说清楚，比如“明天下午两点到四点”。目前只能预约同一天的完整开放时段，不能跨午夜拼接预约。';
+    case 'booking_confirmation':
+      return '我没有替你创建预约。你可以进入推荐座位的确认页，核对后自行提交；提交成功后在“我的预约”查看实际记录。';
+    case 'overview':
+      return `预约日期按上海时间计算，开放未来 ${r.advanceDays} 天（含今天），每日最多 ${r.dailyLimit} 次有效预约；只能预约尚未开始的完整开放时段，同一时间不能重复预约。自习室、时段和座位必须可用，账号须正常且不在限制期。${window}超时待签到记录由后台处理，状态任务超过 ${NO_SHOW_GRACE_MINUTES} 分钟的中断宽限时会取消而不计违约。有效违约达到 ${v.threshold} 次将限制预约 ${v.restrictionDays} 天；已有生效限制以账号记录为准。取消须在开始前操作；助手仅提供查询，请到预约页面完成预约、取消或签到。${position}`;
+  }
+}
+
 export class StudentBusinessQueries implements StudentQueryExecutor {
   private readonly now: () => Date;
 
@@ -383,6 +524,7 @@ export class StudentBusinessQueries implements StudentQueryExecutor {
         candidates?: StudentCandidate[];
         reservations?: StudentReservationCard[];
         options?: StudentChoice[];
+        links?: StudentResult['links'];
       } = {},
     ): StudentResult => {
       signal.throwIfAborted();
@@ -397,29 +539,33 @@ export class StudentBusinessQueries implements StudentQueryExecutor {
         facts: { ...extra.facts, summary: answer },
         candidates,
         reservations: extra.reservations ?? [],
-        links: [],
+        links: extra.links ?? [],
         ...(extra.options ? { clarification: { question: answer, options: extra.options } } : {}),
       };
     };
+    // Scope/help responses contain no business findings and need no settings or records.
+    if (
+      query.intent === 'rules' &&
+      (query.ruleTopic === 'capabilities' || query.ruleTopic === 'unsupported')
+    )
+      return make(assistanceAnswers[query.ruleTopic]);
     const settings = await this.services.settings.getAll();
     signal.throwIfAborted();
 
     if (query.intent === 'rules') {
       const r = settings.reservation,
         v = settings.violation;
-      return make(
-        `预约日期按上海时间计算，开放未来 ${r.advanceDays} 天（含今天），每日最多 ${r.dailyLimit} 次有效预约；只能预约尚未开始的完整开放时段，同一时间不能重复预约。自习室、时段和座位必须可用，账号须正常且不在限制期。签到窗口为开始前 ${CHECK_IN_BEFORE_MINUTES} 分钟至开始后 ${CHECK_IN_AFTER_MINUTES} 分钟；超时待签到记录由后台处理，状态任务超过 ${NO_SHOW_GRACE_MINUTES} 分钟的中断宽限时会取消而不计违约。有效违约达到 ${v.threshold} 次将限制预约 ${v.restrictionDays} 天；已有生效限制以账号记录为准。取消须在开始前操作；助手仅提供查询，请到预约页面完成预约、取消或签到。靠窗、远离门只依据平面标注作本室相对排序，无法验证插座或安静程度。`,
-        {
-          facts: {
-            advanceDays: r.advanceDays,
-            dailyLimit: r.dailyLimit,
-            violationThreshold: v.threshold,
-            restrictionDays: v.restrictionDays,
-            checkInBeforeMinutes: CHECK_IN_BEFORE_MINUTES,
-            checkInAfterMinutes: CHECK_IN_AFTER_MINUTES,
-          },
+      return make(rulesAnswer(query, settings, now), {
+        links: query.ruleTopic === 'violations' ? [{ label: '反馈工单', path: '/feedback' }] : [],
+        facts: {
+          advanceDays: r.advanceDays,
+          dailyLimit: r.dailyLimit,
+          violationThreshold: v.threshold,
+          restrictionDays: v.restrictionDays,
+          checkInBeforeMinutes: CHECK_IN_BEFORE_MINUTES,
+          checkInAfterMinutes: CHECK_IN_AFTER_MINUTES,
         },
-      );
+      });
     }
 
     if (query.intent === 'reservations') {
@@ -439,9 +585,7 @@ export class StudentBusinessQueries implements StudentQueryExecutor {
         reservations = reservations.filter(
           (r) =>
             (!query.roomId || r.roomId === query.roomId) &&
-            (!query.keyword ||
-              r.roomName.includes(query.keyword) ||
-              r.roomLocation.includes(query.keyword)) &&
+            (!query.keyword || matchesRoomKeyword(r.roomName, r.roomLocation, query.keyword)) &&
             (!query.startTime ||
               toBusinessText(new Date(r.startAt)).slice(-5) === query.startTime) &&
             (!query.endTime || toBusinessText(new Date(r.endAt)).slice(-5) === query.endTime) &&
@@ -574,7 +718,7 @@ export class StudentBusinessQueries implements StudentQueryExecutor {
         interval,
       );
       return make(
-        `${violationText}${query.date}：${eligibility.allowed ? `当前账号及每日额度检查通过，已使用 ${eligibility.activeCount}/${eligibility.dailyLimit} 次。${interval ? '所查时间范围未发现已有预约重叠；仍需核查实际时段及座位可用性。' : '尚未提供完整时间范围，未检查时间重叠或座位可用性。'}` : eligibility.reasons.join('；')}。`,
+        `${violationText}${query.date}：${eligibility.allowed ? `当前账号及每日额度检查通过，已使用 ${eligibility.activeCount}/${eligibility.dailyLimit} 次。${interval ? '所查时间范围未发现已有预约重叠；仍需核查实际时段及座位可用性。' : '尚未提供完整时间范围，未检查时间重叠或座位可用性。'}` : `${eligibility.reasons.join('；')}。`}`,
         {
           facts: {
             ...facts,
@@ -606,7 +750,7 @@ export class StudentBusinessQueries implements StudentQueryExecutor {
       const relaxed = { ...query };
       delete relaxed.unsupportedPreference;
       return make(
-        `当前没有插座、实时噪声或安静程度等可靠数据，无法验证“${query.unsupportedPreference}”。是否明确放弃该条件后继续查询？`,
+        `目前无法可靠核验“${query.unsupportedPreference}”这个条件。你愿意放弃这个条件，继续按其余要求找座吗？`,
         { options: [choice('放弃无法验证的条件，继续查询', relaxed)] },
       );
     }
@@ -636,7 +780,7 @@ export class StudentBusinessQueries implements StudentQueryExecutor {
         rooms = [];
       }
     } else {
-      const summaries = await this.allPages(
+      let summaries = await this.allPages(
         (page) =>
           this.services.rooms.listPublicRooms({
             date,
@@ -646,6 +790,14 @@ export class StudentBusinessQueries implements StudentQueryExecutor {
           }),
         signal,
       );
+      // SQL keyword matching cannot match a user omitting spaces or typing full-width
+      // room numbers. Fall back to the date's public list, then normalize locally.
+      if (!summaries.length && query.keyword) {
+        summaries = await this.allPages(
+          (page) => this.services.rooms.listPublicRooms({ date, page, pageSize: PAGE_SIZE }),
+          signal,
+        );
+      }
       rooms = [];
       for (const summary of summaries) {
         signal.throwIfAborted();
@@ -661,7 +813,7 @@ export class StudentBusinessQueries implements StudentQueryExecutor {
         (r) =>
           r.status === 'open' &&
           r.bookableFrom <= date &&
-          (!query.keyword || r.name.includes(query.keyword) || r.location.includes(query.keyword)),
+          (!query.keyword || matchesRoomKeyword(r.name, r.location, query.keyword)),
       )
       .sort((a, b) => stableCompare(a.name, b.name) || stableCompare(a.id, b.id));
     if (!rooms.length)
@@ -669,7 +821,9 @@ export class StudentBusinessQueries implements StudentQueryExecutor {
         facts: { roomCount: 0 },
       });
     if (!query.roomId && query.keyword) {
-      const exact = rooms.filter((r) => r.name === query.keyword);
+      const exact = rooms.filter(
+        (r) => normalizedRoomText(r.name) === normalizedRoomText(query.keyword!),
+      );
       if (exact.length > 1)
         return make('存在多个同名自习室，请按位置选择。', {
           options: exact.map((r) =>
@@ -729,7 +883,7 @@ export class StudentBusinessQueries implements StudentQueryExecutor {
         );
         if (covering.length)
           return chooseSlots(
-            '没有完全一致的开放时段。以下时段覆盖所需时间，需预约完整时段，请明确确认。',
+            `没有完全一致的开放时段。以下时段覆盖所需时间，需预约完整时段，请明确确认。签到按完整预约的开始时间计算，最晚为开始后 ${CHECK_IN_AFTER_MINUTES} 分钟，晚到不会顺延。`,
             covering,
           );
         return chooseSlots('没有匹配所需时间的开放时段，请选择其他实际时段。', options);
@@ -833,11 +987,11 @@ export class StudentBusinessQueries implements StudentQueryExecutor {
     const descriptions = candidates
       .map(
         (c) =>
-          `${c.roomName}（${c.roomLocation}）${c.seatNo}，${c.date} ${toBusinessText(new Date(c.startAt)).slice(-5)}-${toBusinessText(new Date(c.endAt)).slice(-5)}`,
+          `${c.roomName}（${c.roomLocation}）${c.seatNo}，${c.date} ${toBusinessText(new Date(c.startAt)).slice(-5)}-${toBusinessText(new Date(c.endAt)).slice(-5)}（签到截止 ${toBusinessText(new Date(new Date(c.startAt).getTime() + CHECK_IN_AFTER_MINUTES * 60_000)).slice(-5)}）`,
       )
       .join('；');
     return make(
-      `找到 ${candidates.length} 个候选座位：${descriptions}。${notes ? `${notes}。` : ''}当前仅查询，尚未预约；提交时会重新校验可用性。`,
+      `找到 ${candidates.length} 个候选座位：${descriptions}。${notes ? `${notes}。` : ''}签到按完整预约开始时间计算，晚到不会顺延。当前仅查询，尚未预约；提交时会重新校验可用性。`,
       {
         candidates,
         facts: {

@@ -153,7 +153,10 @@ const emit = defineEmits<{
   gap: 6px;
   align-content: start;
   overflow-y: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.history-list::-webkit-scrollbar {
+  display: none;
 }
 .history-item {
   display: flex;

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import * as studentAi from '../src/utils/student-ai.ts'
 import {
   candidateUnavailable,
   isStudentTaskActive,
@@ -51,12 +52,43 @@ test('候选操作只用后端 ID 构建本地详情及确认路由，保留原�
   assert.deepEqual(studentCandidateRoute(candidate, 'detail'), {
     name: 'study-room-detail',
     params: { id: 'room/1' },
-    query: { date: candidate.date, slotId: 'slot1', seatId: 's1' },
+    query: { date: candidate.date, slotId: 'slot1', seatId: 's1', from: 'student-ai' },
   })
   assert.deepEqual(studentCandidateRoute(candidate, 'confirm'), {
     name: 'reservation-confirm',
-    query: { roomId: 'room/1', date: candidate.date, slotId: 'slot1', seatId: 's1' },
+    query: {
+      roomId: 'room/1',
+      date: candidate.date,
+      slotId: 'slot1',
+      seatId: 's1',
+      from: 'student-ai',
+    },
   })
+})
+
+test('AI 推荐入口在详情与确认页保留来源，普通入口返回列表', () => {
+  assert.equal(typeof studentAi.studentEntryNavigation, 'function')
+  const { studentEntryNavigation } = studentAi
+  const detail = studentCandidateRoute(candidate, 'detail')
+  const navigation = studentEntryNavigation(detail.query)
+  assert.equal(navigation.path, '/ai-assistant')
+  assert.equal(navigation.label, '返回 AI 对话')
+  assert.equal(
+    studentEntryNavigation({ ...navigation.query, date: candidate.date }).path,
+    '/ai-assistant',
+  )
+  for (const query of [
+    {},
+    { from: 'home' },
+    { from: ['student-ai'] },
+    { from: 'https://example.com' },
+  ]) {
+    assert.deepEqual(studentEntryNavigation(query), {
+      path: '/home',
+      label: '返回自习室列表',
+      query: {},
+    })
+  }
 })
 test('候选必须匹配实时自习室、开放时段、日期和可用座位，无静默替代', () => {
   assert.equal(candidateUnavailable(candidate, room, map, now), '')

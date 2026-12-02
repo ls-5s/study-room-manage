@@ -12,9 +12,20 @@ import { RequestError } from '../../utils/request'
 import { formatDateTime } from '../../utils/reservation'
 import { formatTimeRange } from '../../utils/reservation'
 import { reservationSelectionIssue } from '../../utils/reservation-selection'
+import { studentEntryNavigation } from '../../utils/student-ai'
 
 const route = useRoute()
 const router = useRouter()
+const entryNavigation = computed(() => studentEntryNavigation(route.query))
+const roomRoute = computed(() => ({
+  path: `/study-rooms/${roomId.value}`,
+  query: {
+    date: reserveDate.value,
+    slotId: slotId.value,
+    seatId: seatId.value,
+    ...entryNavigation.value.query,
+  },
+}))
 
 const roomId = computed(() => String(route.query.roomId ?? ''))
 const slotId = computed(() => String(route.query.slotId ?? ''))
@@ -146,14 +157,16 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="confirm-page page-shell">
-    <RouterLink class="back-link" to="/home">
+    <RouterLink class="back-link" :to="entryNavigation.path">
       <el-icon><ArrowLeft /></el-icon>
-      返回自习室列表
+      {{ entryNavigation.label }}
     </RouterLink>
 
     <el-alert v-if="loadError" type="error" :title="loadError" :closable="false" show-icon>
       <template #default>
-        <el-button link type="primary" @click="router.push('/home')">返回首页</el-button>
+        <el-button link type="primary" @click="router.push(entryNavigation.path)">{{
+          entryNavigation.label
+        }}</el-button>
       </template>
     </el-alert>
 
@@ -232,7 +245,7 @@ onBeforeUnmount(() => {
         <el-alert v-if="submitError" type="error" :title="submitError" :closable="false" show-icon>
           <template v-if="conflict" #default>
             <el-button link type="primary" @click="load">刷新座位状态</el-button>
-            <el-button link type="primary" @click="router.push(`/study-rooms/${roomId}`)">
+            <el-button link type="primary" @click="router.push(roomRoute)">
               重新选择座位
             </el-button>
           </template>
@@ -249,7 +262,14 @@ onBeforeUnmount(() => {
         </section>
 
         <footer class="confirm-actions">
-          <el-button @click="router.back()">返回</el-button>
+          <el-button
+            @click="
+              entryNavigation.path === '/ai-assistant'
+                ? router.push(entryNavigation.path)
+                : router.back()
+            "
+            >返回</el-button
+          >
           <el-button type="primary" :loading="submitting" :disabled="!ready" @click="submit">
             <el-icon><CircleCheck /></el-icon>
             提交预约

@@ -32,10 +32,24 @@ export function studentContextChips(context?: StudentContext): string[] {
   ].filter((item): item is string => Boolean(item))
 }
 export function studentCandidateRoute(candidate: StudentCandidate, action: 'detail' | 'confirm') {
-  const query = { date: candidate.date, slotId: candidate.slotId, seatId: candidate.seatId }
+  const query = {
+    date: candidate.date,
+    slotId: candidate.slotId,
+    seatId: candidate.seatId,
+    from: 'student-ai',
+  }
   return action === 'detail'
     ? { name: 'study-room-detail', params: { id: candidate.roomId }, query }
     : { name: 'reservation-confirm', query: { ...query, roomId: candidate.roomId } }
+}
+export function studentEntryNavigation(query: { from?: unknown }): {
+  path: '/ai-assistant' | '/home'
+  label: string
+  query: { from?: 'student-ai' }
+} {
+  return query.from === 'student-ai'
+    ? { path: '/ai-assistant', label: '返回 AI 对话', query: { from: 'student-ai' } }
+    : { path: '/home', label: '返回自习室列表', query: {} }
 }
 export function candidateUnavailable(
   candidate: StudentCandidate,
