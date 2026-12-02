@@ -9,8 +9,6 @@ declare module 'vue-router' {
     access?: 'public' | 'student' | 'admin'
     requiresAuth?: boolean
     requiresAdmin?: boolean
-    navGroup?: 'student' | 'admin' | 'system'
-    navLabel?: string
     activeNav?: string
   }
 }

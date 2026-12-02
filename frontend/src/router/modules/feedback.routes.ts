@@ -10,8 +10,6 @@ export const feedbackRoutes: RouteRecordRaw[] = [
       description: '提交占座举报或使用问题，并跟踪工单处理结果。',
       access: 'student',
       requiresAuth: true,
-      navGroup: 'student',
-      navLabel: '反馈工单',
     },
   },
   {
@@ -24,8 +22,6 @@ export const feedbackRoutes: RouteRecordRaw[] = [
       access: 'admin',
       requiresAuth: true,
       requiresAdmin: true,
-      navGroup: 'admin',
-      navLabel: '反馈处理',
     },
   },
 ]

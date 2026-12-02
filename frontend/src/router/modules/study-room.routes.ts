@@ -10,8 +10,6 @@ export const studyRoomRoutes: RouteRecordRaw[] = [
       description: '浏览开放中的自习室，并按日期和时段寻找可用座位。',
       access: 'public',
       requiresAuth: false,
-      navGroup: 'student',
-      navLabel: '自习室首页',
     },
   },
   {
@@ -36,8 +34,6 @@ export const studyRoomRoutes: RouteRecordRaw[] = [
       access: 'admin',
       requiresAuth: true,
       requiresAdmin: true,
-      navGroup: 'admin',
-      navLabel: '自习室管理',
     },
   },
   {

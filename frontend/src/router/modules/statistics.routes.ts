@@ -11,8 +11,6 @@ export const statisticsRoutes: RouteRecordRaw[] = [
       access: 'admin',
       requiresAuth: true,
       requiresAdmin: true,
-      navGroup: 'admin',
-      navLabel: 'AI 运营分析',
     },
   },
   {
@@ -25,8 +23,6 @@ export const statisticsRoutes: RouteRecordRaw[] = [
       access: 'admin',
       requiresAuth: true,
       requiresAdmin: true,
-      navGroup: 'admin',
-      navLabel: '管理仪表盘',
     },
   },
   {
@@ -39,8 +35,6 @@ export const statisticsRoutes: RouteRecordRaw[] = [
       access: 'admin',
       requiresAuth: true,
       requiresAdmin: true,
-      navGroup: 'admin',
-      navLabel: '统计报表',
     },
   },
 ]

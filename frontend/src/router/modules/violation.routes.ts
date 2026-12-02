@@ -10,8 +10,6 @@ export const violationRoutes: RouteRecordRaw[] = [
       description: '查看本人违约记录、累计次数以及当前预约限制期限。',
       access: 'student',
       requiresAuth: true,
-      navGroup: 'student',
-      navLabel: '我的违约',
     },
   },
   {
@@ -24,8 +22,6 @@ export const violationRoutes: RouteRecordRaw[] = [
       access: 'admin',
       requiresAuth: true,
       requiresAdmin: true,
-      navGroup: 'admin',
-      navLabel: '违约管理',
     },
   },
 ]

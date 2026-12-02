@@ -10,8 +10,6 @@ export const authRoutes: RouteRecordRaw[] = [
       description: '使用学生或管理员账号登录，并按角色进入对应工作台。',
       access: 'public',
       requiresAuth: false,
-      navGroup: 'system',
-      navLabel: '登录',
     },
   },
   {
@@ -23,8 +21,6 @@ export const authRoutes: RouteRecordRaw[] = [
       description: '为校内学生创建预约系统账号，并完成基础身份信息登记。',
       access: 'public',
       requiresAuth: false,
-      navGroup: 'system',
-      navLabel: '注册',
     },
   },
 ]

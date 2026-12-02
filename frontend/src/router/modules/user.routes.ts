@@ -9,7 +9,6 @@ export const userRoutes: RouteRecordRaw[] = [
       title: '个人中心',
       description: '集中查看账号资料、安全设置和当前预约限制状态。',
       requiresAuth: true,
-      navLabel: '个人中心',
     },
   },
   {
@@ -22,8 +21,6 @@ export const userRoutes: RouteRecordRaw[] = [
       access: 'admin',
       requiresAuth: true,
       requiresAdmin: true,
-      navGroup: 'admin',
-      navLabel: '用户管理',
     },
   },
 ]

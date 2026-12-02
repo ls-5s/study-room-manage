@@ -906,10 +906,6 @@ watch(
   stroke-width: 1;
 }
 
-.seat-arm {
-  display: none;
-}
-
 .seat-cushion {
   fill: var(--seat-fill);
   stroke: var(--seat-border);
@@ -933,8 +929,7 @@ watch(
   z-index: 5;
 }
 
-.layout-seat.selected .seat-cushion,
-.layout-seat.selected .seat-arm {
+.layout-seat.selected .seat-cushion {
   stroke: var(--accent);
   stroke-width: 2.8;
 }

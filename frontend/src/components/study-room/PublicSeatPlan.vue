@@ -297,10 +297,6 @@ const labelSeats = computed(() =>
   stroke-width: 1;
 }
 
-.seat-arm {
-  display: none;
-}
-
 .seat-cushion {
   fill: var(--seat-fill);
   stroke: var(--seat-border);
@@ -320,8 +316,7 @@ const labelSeats = computed(() =>
   stroke-width: 2.5;
 }
 
-.plan-seat.selected .seat-cushion,
-.plan-seat.selected .seat-arm {
+.plan-seat.selected .seat-cushion {
   stroke: var(--accent);
   stroke-width: 2.8;
 }

@@ -11,8 +11,6 @@ export const systemRoutes: RouteRecordRaw[] = [
       access: 'admin',
       requiresAuth: true,
       requiresAdmin: true,
-      navGroup: 'admin',
-      navLabel: '系统运维',
     },
   },
 ]

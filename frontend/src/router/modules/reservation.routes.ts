@@ -22,8 +22,6 @@ export const reservationRoutes: RouteRecordRaw[] = [
       description: '集中查看预约状态、签到时间窗口和可执行操作。',
       access: 'student',
       requiresAuth: true,
-      navGroup: 'student',
-      navLabel: '我的预约',
     },
   },
   {
@@ -48,8 +46,6 @@ export const reservationRoutes: RouteRecordRaw[] = [
       access: 'admin',
       requiresAuth: true,
       requiresAdmin: true,
-      navGroup: 'admin',
-      navLabel: '预约管理',
     },
   },
   {
