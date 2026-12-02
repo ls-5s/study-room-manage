@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-/* global document, sessionStorage, getComputedStyle */
+/* global document, sessionStorage, getComputedStyle, window */
 import { fileURLToPath, pathToFileURL, URL } from 'node:url'
 import process from 'node:process'
 import console from 'node:console'
@@ -122,7 +122,12 @@ await context.route('**/api/v1/**', async (route) => {
   calls.push({ method: request.method(), path, body })
   const fulfill = (data) => route.fulfill({ json: { code: 'OK', message: '', data } })
   if (path === '/me') return fulfill(profile)
-  if (path === '/student/ai/status') return fulfill({ enabled, model: 'fixture', capabilities: [] })
+  if (path === '/student/ai/status')
+    return fulfill({
+      enabled,
+      model: 'study-assistant-model-with-a-long-deployment-name-2026-12-02',
+      capabilities: [],
+    })
   if (path === '/student/ai/rules')
     return fulfill({
       ...result,
@@ -261,6 +266,67 @@ try {
   await page.goto(origin + '/ai-assistant')
   await page.waitForLoadState('networkidle')
   console.log((await page.locator('main').innerText()).slice(0, 700))
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 768, height: 900 },
+    { width: 390, height: 568 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(size)
+    const layout = await page.evaluate(() => {
+      const bounds = (selector) => {
+        const rect = document.querySelector(selector).getBoundingClientRect()
+        return { top: rect.top, bottom: rect.bottom, right: rect.right }
+      }
+      return {
+        viewport: document.documentElement.clientWidth,
+        scroll: document.documentElement.scrollWidth,
+        height: window.innerHeight,
+        welcome: bounds('.welcome-panel'),
+        scrollArea: bounds('.conversation-scroll'),
+        composer: bounds('.composer'),
+        send: bounds('[aria-label="发送问题"]'),
+      }
+    })
+    assert.ok(layout.scroll <= layout.viewport + 1, JSON.stringify(layout))
+    assert.ok(layout.composer.bottom <= layout.height, JSON.stringify(layout))
+    assert.ok(layout.send.right <= layout.viewport, JSON.stringify(layout))
+    assert.ok(layout.welcome.top >= layout.scrollArea.top, JSON.stringify(layout))
+    await page.locator('.suggestions button').last().scrollIntoViewIfNeeded()
+    const suggestion = await page.locator('.suggestions').boundingBox()
+    assert.ok(
+      suggestion.y + suggestion.height <= layout.scrollArea.bottom + 1,
+      JSON.stringify(layout),
+    )
+    await page.screenshot({ path: `${output}/empty-${size.width}.png` })
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const historySearch = page.getByRole('textbox', { name: '搜索已加载的会话标题' })
+  await historySearch.fill('不存在的会话')
+  await page.getByText('已加载的会话中没有匹配结果', { exact: true }).waitFor()
+  assert.equal(await page.getByRole('button', { name: /^明天下午靠窗的座位/ }).count(), 0)
+  await historySearch.fill('靠窗')
+  await page.getByRole('button', { name: /^明天下午靠窗的座位/ }).waitFor()
+  await page.screenshot({ path: `${output}/empty-desktop.png` })
+  await page.getByRole('button', { name: '切换到深色主题', exact: true }).click()
+  await page.screenshot({ path: `${output}/empty-dark.png`, animations: 'disabled' })
+  await page.getByRole('button', { name: '切换到浅色主题', exact: true }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const input = page.getByRole('textbox', { name: '输入自习问题' })
+  await input.fill('尚未发送的草稿')
+  await page.getByRole('button', { name: '打开会话历史', exact: true }).click()
+  const historyDrawer = page.getByRole('dialog', { name: '会话历史' })
+  await historyDrawer.waitFor()
+  await historyDrawer.getByRole('textbox', { name: '搜索已加载的会话标题' }).fill('靠窗')
+  await historyDrawer.getByRole('button', { name: /^明天下午靠窗的座位/ }).hover()
+  await page.screenshot({ path: `${output}/history-mobile.png` })
+  await page.keyboard.press('Escape')
+  await historyDrawer.waitFor({ state: 'hidden' })
+  assert.equal(await input.inputValue(), '尚未发送的草稿')
+  await input.fill('')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  console.log('PASS empty workspace at short/mobile sizes, long model name and history search')
+  console.log('PASS mobile history search and draft preserved when drawer closes')
   await page.getByRole('button', { name: /^明天下午靠窗的座位/ }).click()
   await page.getByText('请选择实际开放时段', { exact: true }).waitFor()
   assert.equal(await page.locator('.candidate-card').count(), 3)
@@ -372,7 +438,10 @@ try {
     exact: true,
   })
   const manualStatus = page.getByText('手动服务可用', { exact: true })
-  const manualEntry = page.getByRole('link', { name: '手动找座位 →', exact: true }).first()
+  const manualEntry = page.getByRole('navigation', { name: '手动服务入口' }).getByRole('link', {
+    name: '手动找座位',
+    exact: true,
+  })
   // Rules and status load independently; either response may arrive first.
   await Promise.all([
     rulesContent.waitFor({ state: 'visible' }),

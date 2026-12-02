@@ -54,7 +54,8 @@ export function useStudentAiHistory(owner: string) {
       const value = await createStudentConversation(lifetime.signal)
       if (lifetime.signal.aborted) return
       select(value.id)
-      await load(true)
+      void load(true)
+      return value.id
     } catch (cause) {
       if (!lifetime.signal.aborted)
         error.value = cause instanceof Error ? cause.message : '创建对话失败'

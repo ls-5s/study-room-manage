@@ -15,7 +15,9 @@ const drawerOpen = shallowRef(false)
 const sidebarStorageKey = 'study-room-sidebar-collapsed'
 const sidebarCollapsed = shallowRef(readSidebarPreference())
 const logoutPending = shallowRef(false)
-const aiWorkspace = computed(() => route.path === '/admin/ai-operations')
+const aiWorkspace = computed(() =>
+  ['/admin/ai-operations', '/ai-assistant'].includes(route.path),
+)
 const layoutWorkspace = computed(() => /^\/admin\/study-rooms\/[^/]+\/layout$/.test(route.path))
 
 const title = computed(() =>

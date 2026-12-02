@@ -75,6 +75,7 @@ declare module 'vue' {
     SeatMap: typeof import('./components/study-room/SeatMap.vue')['default']
     SeatTableGroupDialog: typeof import('./components/study-room/SeatTableGroupDialog.vue')['default']
     StatisticsChart: typeof import('./components/statistics/StatisticsChart.vue')['default']
+    StudentAiComposer: typeof import('./components/student-ai/StudentAiComposer.vue')['default']
     StudentAiHistory: typeof import('./components/student-ai/StudentAiHistory.vue')['default']
     StudentAiResult: typeof import('./components/student-ai/StudentAiResult.vue')['default']
     StudentAiRules: typeof import('./components/student-ai/StudentAiRules.vue')['default']
