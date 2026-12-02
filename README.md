@@ -34,14 +34,6 @@
 
 技术栈：Vue 3 · TypeScript · Vite · Element Plus · Pinia · ECharts / Node.js · Express · Sequelize · MySQL。
 
-## 界面预览
-
-| 学生选座 | AI 自习助手 | 管理看板 |
-| --- | --- | --- |
-| ![学生选座](docs/assets/user-guide/80-grand-library-student.png) | ![AI自习助手](docs/assets/user-guide/84-student-ai-grand-library-candidates.png) | ![管理看板](docs/assets/user-guide/20-dashboard.png) |
-
-更多界面见[操作手册](docs/校园自习室预约管理系统操作手册.md)与[截图说明](docs/assets/user-guide/README.md)。
-
 ## 快速开始
 
 需要 Node.js 24、pnpm 11.10 和 MySQL 8。以下命令在项目根目录的 PowerShell 中执行。
