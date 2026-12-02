@@ -1,4 +1,5 @@
-import { Op, UniqueConstraintError, type WhereOptions } from 'sequelize';
+import { Op, UniqueConstraintError, type Transaction, type WhereOptions } from 'sequelize';
+import type { User } from '../models/user.model.js';
 import { isAdminRole, type UserRole } from '../models/user.model.js';
 import type { ReservationModels } from '../models/reservation-models.js';
 import type { ReservationStatus } from '../models/reservation.model.js';
@@ -20,6 +21,22 @@ import {
 import type { OperationalSettingsService } from './operational-settings.service.js';
 
 export const DAILY_RESERVATION_LIMIT = 2;
+
+export interface ReservationEligibility {
+  allowed: boolean;
+  reasons: string[];
+  dailyLimit: number;
+  activeCount: number;
+}
+
+function userOverlapWhere(userId: string, interval: { startAt: Date; endAt: Date }) {
+  return {
+    user_id: userId,
+    status: { [Op.in]: [...ACTIVE_RESERVATION_STATUSES] },
+    start_at: { [Op.lt]: interval.endAt },
+    end_at: { [Op.gt]: interval.startAt },
+  };
+}
 
 export interface ReservationActor {
   id: string;
@@ -200,6 +217,67 @@ export class ReservationService {
     }
   }
 
+  private assertReservationAccount(user: User, now: Date): void {
+    if (user.status !== 'active') throw forbidden('账号已停用，请联系管理员');
+    this.policy.assertCanReserve(user, now);
+  }
+
+  private countDateReservations(userId: string, date: string, transaction?: Transaction) {
+    return this.models.Reservation.count({
+      where: {
+        user_id: userId,
+        reserve_date: date,
+        status: { [Op.in]: [...ACTIVE_RESERVATION_STATUSES] },
+      },
+      ...(transaction ? { transaction } : {}),
+    });
+  }
+
+  /** Advisory only: create() repeats these checks while holding database locks. */
+  async checkEligibility(
+    actor: ReservationActor,
+    date: string,
+    interval?: { startAt: Date; endAt: Date },
+  ): Promise<ReservationEligibility> {
+    if (actor.role !== 'student') throw forbidden('仅学生账号可以查询预约资格');
+    const now = this.now();
+    const settings = await this.settings?.getAll();
+    const dailyLimit = settings?.reservation.dailyLimit ?? DAILY_RESERVATION_LIMIT;
+    const reasons: string[] = [];
+    try {
+      validateBookableDate(date, now, settings?.reservation.advanceDays ?? MAX_BOOKING_DAYS);
+    } catch (error) {
+      reasons.push(error instanceof Error ? error.message : '预约日期无效');
+      return { allowed: false, reasons, dailyLimit, activeCount: 0 };
+    }
+    const user = await this.models.User.findByPk(actor.id);
+    if (!user) throw new HttpError(401, 'UNAUTHORIZED', '请先登录');
+    try {
+      this.assertReservationAccount(user, now);
+    } catch (error) {
+      reasons.push(error instanceof Error ? error.message : '当前账号暂不可预约');
+    }
+    const activeCount = await this.countDateReservations(actor.id, date);
+    if (activeCount >= dailyLimit) reasons.push(`所选日期有效预约已达到上限（${dailyLimit} 条）`);
+    if (interval) {
+      if (
+        !Number.isFinite(interval.startAt.getTime()) ||
+        !Number.isFinite(interval.endAt.getTime()) ||
+        interval.endAt <= interval.startAt
+      ) {
+        reasons.push('预约时间范围无效');
+      } else if (interval.startAt <= now) {
+        reasons.push('所选时段已经开始，无法预约');
+      } else {
+        const overlap = await this.models.Reservation.findOne({
+          where: userOverlapWhere(actor.id, interval),
+        });
+        if (overlap) reasons.push('所选时段与已有预约重叠');
+      }
+    }
+    return { allowed: reasons.length === 0, reasons, dailyLimit, activeCount };
+  }
+
   async create(
     actor: ReservationActor,
     idempotencyKey: string,
@@ -234,18 +312,13 @@ export class ReservationService {
           lock: transaction.LOCK.UPDATE,
         });
         if (!user) throw new HttpError(401, 'UNAUTHORIZED', '请先登录');
-        if (user.status !== 'active') throw forbidden('账号已停用，请联系管理员');
-        // The restriction rule lives in the violation module; M03 only calls the port.
-        this.policy.assertCanReserve(user, now);
+        this.assertReservationAccount(user, now);
 
-        const sameDayCount = await this.models.Reservation.count({
-          where: {
-            user_id: user.id,
-            reserve_date: input.reserveDate,
-            status: { [Op.in]: [...ACTIVE_RESERVATION_STATUSES] },
-          },
+        const sameDayCount = await this.countDateReservations(
+          String(user.id),
+          input.reserveDate,
           transaction,
-        });
+        );
         if (sameDayCount >= dailyLimit) {
           throw conflict(`今日有效预约已达到上限（${dailyLimit} 条）`);
         }
@@ -301,12 +374,7 @@ export class ReservationService {
         if (seatConflict) throw conflict('该座位在所选时段已被预约');
 
         const userConflict = await this.models.Reservation.findOne({
-          where: {
-            user_id: user.id,
-            status: { [Op.in]: [...ACTIVE_RESERVATION_STATUSES] },
-            start_at: { [Op.lt]: window.endAt },
-            end_at: { [Op.gt]: window.startAt },
-          },
+          where: userOverlapWhere(String(user.id), window),
           transaction,
         });
         if (userConflict) throw conflict('所选时段与已有预约重叠');

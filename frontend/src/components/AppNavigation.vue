@@ -93,6 +93,7 @@ const navigationGroups = computed<readonly NavigationGroup[]>(() => {
       items: [
         { path: '/home', label: '自习室首页', icon: HomeFilled },
         { path: '/reservations', label: '我的预约', icon: Calendar },
+        { path: '/ai-assistant', label: '自习助手', icon: ChatDotRound },
         { path: '/violations', label: '我的违约', icon: Warning },
         { path: '/feedback', label: '反馈工单', icon: ChatDotRound },
       ],

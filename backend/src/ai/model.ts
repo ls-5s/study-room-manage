@@ -16,6 +16,7 @@ export class DeepSeekModel implements AiModel {
   constructor(
     private readonly config: AiConfig,
     private readonly fetcher: typeof fetch = fetch,
+    private readonly options: { requiredTool?: string } = {},
   ) {}
 
   async complete(
@@ -40,7 +41,9 @@ export class DeepSeekModel implements AiModel {
           model: this.config.model,
           messages,
           tools,
-          tool_choice: 'auto',
+          tool_choice: this.options.requiredTool
+            ? { type: 'function', function: { name: this.options.requiredTool } }
+            : 'auto',
           thinking: { type: 'disabled' },
           stream: true,
           stream_options: { include_usage: true },

@@ -363,8 +363,7 @@ export class StudyRoomService {
   }
 
   async listPublicRooms(filter: PublicRoomFilter) {
-    const hasAnyTimeFilter =
-      filter.date !== undefined || filter.startTime !== undefined || filter.endTime !== undefined;
+    const hasAnyTimeFilter = filter.startTime !== undefined || filter.endTime !== undefined;
     const hasAllTimeFilters =
       filter.date !== undefined && filter.startTime !== undefined && filter.endTime !== undefined;
     if (hasAnyTimeFilter && !hasAllTimeFilters) {
@@ -374,10 +373,10 @@ export class StudyRoomService {
     }
 
     const today = toBusinessDate(this.now());
-    const date = hasAllTimeFilters ? await this.assertPublicDate(filter.date!) : today;
-    const startTime = filter.startTime ? normalizeTime(filter.startTime) : undefined;
-    const endTime = filter.endTime ? normalizeTime(filter.endTime) : undefined;
-    if (startTime && endTime) {
+    const date = filter.date !== undefined ? await this.assertPublicDate(filter.date) : today;
+    const startTime = filter.startTime !== undefined ? normalizeTime(filter.startTime) : undefined;
+    const endTime = filter.endTime !== undefined ? normalizeTime(filter.endTime) : undefined;
+    if (startTime !== undefined && endTime !== undefined) {
       try {
         assertTimeRange(startTime, endTime);
       } catch (error) {
@@ -387,7 +386,7 @@ export class StudyRoomService {
 
     if (!hasAllTimeFilters) {
       const { rows, count } = await this.models.StudyRoom.findAndCountAll({
-        where: this.publicRoomWhere(today, filter.keyword),
+        where: this.publicRoomWhere(date, filter.keyword),
         order: [
           ['name', 'ASC'],
           ['id', 'ASC'],
@@ -395,7 +394,7 @@ export class StudyRoomService {
         offset: (filter.page - 1) * filter.pageSize,
         limit: filter.pageSize,
       });
-      const items = await Promise.all(rows.map((room) => this.roomSummary(room, today)));
+      const items = await Promise.all(rows.map((room) => this.roomSummary(room, date)));
       return { items, page: filter.page, pageSize: filter.pageSize, total: count };
     }
 

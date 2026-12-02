@@ -5,6 +5,7 @@ import { getCurrentUser } from '../api/user'
 import type { LoginInput, UserProfile, UserSummary } from '../types/auth'
 import { clearAuthToken, getAuthToken, getRoleHomePath, setAuthToken } from '../utils/auth-session'
 import { isAdminRole } from '../utils/auth-role'
+import { clearStudentSnapshot } from '../utils/student-ai'
 
 function profileFromSummary(user: UserSummary): UserProfile {
   return {
@@ -30,6 +31,7 @@ export const useAuthStore = defineStore('auth', () => {
   )
 
   function clearSession() {
+    if (currentUser.value) clearStudentSnapshot(currentUser.value.id)
     token.value = null
     currentUser.value = null
     initialized.value = true
@@ -37,6 +39,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function setSession(nextToken: string, user: UserSummary) {
+    if (currentUser.value && (currentUser.value.id !== user.id || token.value !== nextToken)) clearStudentSnapshot(currentUser.value.id)
     token.value = nextToken
     currentUser.value = profileFromSummary(user)
     initialized.value = true

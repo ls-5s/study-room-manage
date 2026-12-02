@@ -56,6 +56,11 @@ import { AiOperationsService } from '../ai/service.js';
 import { SqlAiStore } from '../ai/store.js';
 import { createAiRouter } from '../ai/routes.js';
 import { BusinessQueryExecutor, queryBusinessTool } from '../ai/query.js';
+import { SqlStudentStore } from '../student-ai/store.js';
+import { StudentAiService } from '../student-ai/service.js';
+import { StudentBusinessQueries } from '../student-ai/query.js';
+import { createStudentAiRouter } from '../student-ai/routes.js';
+import { HttpError } from '../middleware/errors.js';
 
 export interface ApiRouteDependencies {
   database: Database;
@@ -71,6 +76,7 @@ export interface ApiRouter {
   router: Router;
   jobs: readonly ServerJob[];
   aiOperations: AiOperationsService;
+  studentAi: StudentAiService;
 }
 
 export function createApiRouter(dependencies: ApiRouteDependencies): ApiRouter {
@@ -259,16 +265,63 @@ export function createApiRouter(dependencies: ApiRouteDependencies): ApiRouter {
       requireAdmin,
     }),
   );
-  const aiConfig = dependencies.ai ?? { baseUrl: 'https://api.deepseek.com', apiKey: '', model: 'deepseek-flash', perMinute: 5, maxActiveTasks: 3 };
+  const aiConfig = dependencies.ai ?? {
+    baseUrl: 'https://api.deepseek.com',
+    apiKey: '',
+    model: 'deepseek-flash',
+    perMinute: 5,
+    maxActiveTasks: 3,
+  };
   const aiStore = new SqlAiStore(dependencies.database.sequelize);
-  const aiOperations = new AiOperationsService(aiStore, new DeepSeekModel(aiConfig),
-    new BusinessQueryExecutor({ sequelize: dependencies.database.sequelize, statistics: statisticsService, system: systemService }),
-    queryBusinessTool, aiConfig, dependencies.logger);
-  router.use(createAiRouter({ service: aiOperations, store: aiStore, authenticate: authenticateUser, requireAdmin,
-    authorize: async (token) => {
-      const auth = await sessions.authenticate(token);
-      if (!['admin', 'super_admin'].includes(auth.user.role)) throw new Error('Administrator access revoked');
-    },
-  }));
-  return { router, jobs, aiOperations };
+  const aiOperations = new AiOperationsService(
+    aiStore,
+    new DeepSeekModel(aiConfig),
+    new BusinessQueryExecutor({
+      sequelize: dependencies.database.sequelize,
+      statistics: statisticsService,
+      system: systemService,
+    }),
+    queryBusinessTool,
+    aiConfig,
+    dependencies.logger,
+  );
+  router.use(
+    createAiRouter({
+      service: aiOperations,
+      store: aiStore,
+      authenticate: authenticateUser,
+      requireAdmin,
+      authorize: async (token) => {
+        const auth = await sessions.authenticate(token);
+        if (!['admin', 'super_admin'].includes(auth.user.role))
+          throw new Error('Administrator access revoked');
+      },
+    }),
+  );
+  const studentStore = new SqlStudentStore(dependencies.database.sequelize);
+  const studentAi = new StudentAiService(
+    studentStore,
+    new DeepSeekModel(aiConfig, undefined, { requiredTool: 'student_query' }),
+    new StudentBusinessQueries({
+      rooms: studyRoomService,
+      reservations: reservationService,
+      violations: violationService,
+      settings: operationalSettings,
+    }),
+    aiConfig,
+    dependencies.logger,
+  );
+  router.use(
+    createStudentAiRouter({
+      store: studentStore,
+      service: studentAi,
+      authenticate: authenticateUser,
+      authorize: async (token, owner) => {
+        const auth = await sessions.authenticate(token);
+        if (auth.user.role !== 'student' || auth.user.id !== owner || auth.user.status !== 'active')
+          throw new HttpError(403, 'FORBIDDEN', '学生账号权限已失效');
+      },
+    }),
+  );
+  return { router, jobs, aiOperations, studentAi };
 }

@@ -7,6 +7,9 @@ import RoomCard from '../../components/study-room/RoomCard.vue'
 import type { StudyRoomListQuery, StudyRoomSummary } from '../../types/study-room'
 import { RequestError } from '../../utils/request'
 import { addDays, businessToday } from '../../utils/study-room'
+import { useAuthStore } from '../../stores/auth'
+
+const auth = useAuthStore()
 
 const filters = reactive({
   keyword: '',
@@ -128,6 +131,11 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
+    <div v-if="auth.isAuthenticated && auth.currentUser?.role === 'student'" class="assistant-entry">
+      <span>想按日期、时段和座位偏好找位置？</span>
+      <RouterLink to="/ai-assistant">问问自习助手 →</RouterLink>
+    </div>
+
     <p id="time-filter-help" class="filter-note">
       按时段查询时，日期、开始时间和结束时间须同时填写；起止时间须与自习室的一个完整开放时段一致。三项均留空可查看全部自习室。
     </p>
@@ -228,6 +236,9 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 24px;
 }
+
+.assistant-entry { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text-secondary); font-size: .875rem; }
+.assistant-entry a { color: var(--accent); }
 
 .home-hero {
   min-height: 240px;

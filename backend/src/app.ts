@@ -56,6 +56,7 @@ export function createApp(dependencies: AppDependencies) {
   // The HTTP server owns the lifecycle of background jobs; the app only exposes them.
   app.locals.jobs = api.jobs;
   app.locals.aiOperations = api.aiOperations;
+  app.locals.studentAi = api.studentAi;
 
   app.use(notFound);
   app.use(errorHandler(logger));

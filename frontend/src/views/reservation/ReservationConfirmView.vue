@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft, CircleCheck } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { computed, onMounted, shallowRef } from 'vue'
+import { computed, onMounted, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { getSeatMap, getStudyRoom } from '../../api/study-room'
 import { createReservation } from '../../api/reservation'
@@ -11,6 +11,7 @@ import type { SeatMapSeat, StudyRoomDetail, TimeSlot } from '../../types/study-r
 import { RequestError } from '../../utils/request'
 import { formatDateTime } from '../../utils/reservation'
 import { formatTimeRange } from '../../utils/reservation'
+import { reservationSelectionIssue } from '../../utils/reservation-selection'
 
 const route = useRoute()
 const router = useRouter()
@@ -32,12 +33,19 @@ const created = shallowRef<CreateReservationResult | null>(null)
 const dailyLimit = shallowRef<number | null>(null)
 
 // A fresh key per confirmation page; retries reuse it so a double submit cannot double book.
-const idempotencyKey = crypto.randomUUID()
+let idempotencyKey = crypto.randomUUID()
+const now = shallowRef(new Date())
+let clock: ReturnType<typeof setInterval> | undefined
+let loadSequence = 0
+const selectionIssue = computed(() =>
+  reservationSelectionIssue(reserveDate.value, slot.value, seat.value, now.value),
+)
 
 const ready = computed(() =>
   Boolean(
     !loading.value &&
     !loadError.value &&
+    !selectionIssue.value &&
     dailyLimit.value !== null &&
     room.value &&
     slot.value &&
@@ -47,6 +55,13 @@ const ready = computed(() =>
 )
 
 async function load() {
+  const sequence = ++loadSequence
+  const target = {
+    roomId: roomId.value,
+    slotId: slotId.value,
+    seatId: seatId.value,
+    date: reserveDate.value,
+  }
   loading.value = true
   loadError.value = ''
   dailyLimit.value = null
@@ -56,29 +71,34 @@ async function load() {
       return
     }
     const [detail, map, config] = await Promise.all([
-      getStudyRoom(roomId.value, reserveDate.value),
-      getSeatMap(roomId.value, reserveDate.value, slotId.value),
+      getStudyRoom(target.roomId, target.date),
+      getSeatMap(target.roomId, target.date, target.slotId),
       getPublicSystemConfig(),
     ])
+    if (sequence !== loadSequence) return
+    now.value = new Date()
     dailyLimit.value = config.reservationDailyLimit
     room.value = detail
-    slot.value = detail.timeSlots.find((item) => item.id === slotId.value) ?? null
-    seat.value = map.seats.find((item) => item.id === seatId.value) ?? null
+    slot.value = detail.timeSlots.find((item) => item.id === target.slotId) ?? null
+    seat.value = map.seats.find((item) => item.id === target.seatId) ?? null
     if (!slot.value || !seat.value) loadError.value = '所选时段或座位已失效，请重新选择'
   } catch (cause) {
+    if (sequence !== loadSequence) return
     loadError.value = cause instanceof RequestError ? cause.message : '预约信息加载失败'
   } finally {
-    loading.value = false
+    if (sequence === loadSequence) loading.value = false
   }
 }
 
 async function submit() {
+  now.value = new Date()
   if (!ready.value || submitting.value) return
   submitting.value = true
+  const sequence = loadSequence
   submitError.value = ''
   conflict.value = false
   try {
-    created.value = await createReservation(
+    const result = await createReservation(
       {
         roomId: roomId.value,
         slotId: slotId.value,
@@ -87,8 +107,11 @@ async function submit() {
       },
       idempotencyKey,
     )
+    if (sequence !== loadSequence) return
+    created.value = result
     ElMessage.success(created.value.replayed ? '预约已存在，已为你打开详情' : '预约创建成功')
   } catch (cause) {
+    if (sequence !== loadSequence) return
     if (cause instanceof RequestError) {
       submitError.value = cause.message
       conflict.value = cause.httpStatus === 409
@@ -101,7 +124,23 @@ async function submit() {
 }
 
 onMounted(() => {
-  void load()
+  clock = setInterval(() => {
+    now.value = new Date()
+  }, 1000)
+})
+watch(
+  () => [roomId.value, slotId.value, seatId.value, reserveDate.value],
+  () => {
+    idempotencyKey = crypto.randomUUID()
+    created.value = null
+    submitError.value = ''
+    void load()
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => {
+  ++loadSequence
+  clearInterval(clock)
 })
 </script>
 
@@ -115,6 +154,21 @@ onMounted(() => {
     <el-alert v-if="loadError" type="error" :title="loadError" :closable="false" show-icon>
       <template #default>
         <el-button link type="primary" @click="router.push('/home')">返回首页</el-button>
+      </template>
+    </el-alert>
+
+    <el-alert
+      v-if="!loading && !loadError && !created && selectionIssue"
+      type="warning"
+      :title="selectionIssue"
+      :closable="false"
+      show-icon
+    >
+      <template #default>
+        <el-button link type="primary" @click="load">刷新状态</el-button>
+        <el-button link type="primary" @click="router.push('/ai-assistant')"
+          >返回 AI 自习助手</el-button
+        >
       </template>
     </el-alert>
 

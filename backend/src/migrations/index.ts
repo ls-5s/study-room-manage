@@ -15,6 +15,7 @@ import { sessionCreatedAtPrecisionMigration } from './013-session-created-at-pre
 import { createAiOperationsMigration } from './014-create-ai-operations.js';
 import { addStudyRoomLayoutMigration } from './016-add-study-room-layout.js';
 import { addRoomLayoutElementsMigration } from './017-add-room-layout-elements.js';
+import { createStudentAiMigration } from './018-create-student-ai.js';
 import type { Migration } from './types.js';
 import type { MigrationSqlExecutor } from './types.js';
 
@@ -35,6 +36,7 @@ export const migrations: readonly Migration[] = [
   createAiOperationsMigration,
   addStudyRoomLayoutMigration,
   addRoomLayoutElementsMigration,
+  createStudentAiMigration,
 ];
 
 export async function runMigrations(

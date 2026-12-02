@@ -25,9 +25,14 @@ export async function getStudyRooms(
   return envelopeData(response)
 }
 
-export async function getStudyRoom(roomId: string, date: string): Promise<StudyRoomDetail> {
+export async function getStudyRoom(
+  roomId: string,
+  date: string,
+  signal?: AbortSignal,
+): Promise<StudyRoomDetail> {
   const response = await request.get(`/study-rooms/${encodeURIComponent(roomId)}`, {
     params: { date },
+    ...(signal ? { signal } : {}),
   })
   return envelopeData(response)
 }
@@ -36,9 +41,11 @@ export async function getSeatMap(
   roomId: string,
   date: string,
   slotId: string,
+  signal?: AbortSignal,
 ): Promise<SeatMapResult> {
   const response = await request.get(`/study-rooms/${encodeURIComponent(roomId)}/seats`, {
     params: { date, slotId },
+    ...(signal ? { signal } : {}),
   })
   return envelopeData(response)
 }

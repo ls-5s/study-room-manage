@@ -11,6 +11,7 @@ import { userRoutes } from './modules/user.routes'
 import { violationRoutes } from './modules/violation.routes'
 import { systemRoutes } from './modules/system.routes'
 import { designSystemRoutes } from './modules/design-system.routes'
+import { studentAiRoutes } from './modules/student-ai.routes'
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -31,6 +32,7 @@ export const routes: RouteRecordRaw[] = [
       ...statisticsRoutes,
       ...systemRoutes,
       ...designSystemRoutes,
+      ...studentAiRoutes,
       {
         path: '403',
         name: 'forbidden',

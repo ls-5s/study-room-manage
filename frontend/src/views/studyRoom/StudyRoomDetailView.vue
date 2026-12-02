@@ -43,6 +43,7 @@ const loadingRoom = shallowRef(false)
 const loadingSeats = shallowRef(false)
 const roomError = shallowRef('')
 const seatError = shallowRef('')
+const targetWarning = shallowRef('')
 let roomSequence = 0
 let seatSequence = 0
 
@@ -76,7 +77,15 @@ async function loadSeats() {
   selectedSeat.value = null
   try {
     const result = await getSeatMap(roomId.value, date.value, slot.id)
-    if (sequence === seatSequence) seatMap.value = result
+    if (sequence === seatSequence) {
+      seatMap.value = result
+      const requestedSeat = typeof route.query.seatId === 'string' ? route.query.seatId : ''
+      if (requestedSeat && route.query.slotId === slot.id) {
+        const target = result.seats.find((seat) => seat.id === requestedSeat)
+        if (target) selectedSeat.value = target
+        targetWarning.value = !target ? '推荐座位已失效，请重新选择' : target.status !== 'available' ? '推荐座位当前不可预约，请重新选择' : ''
+      }
+    }
   } catch (cause) {
     if (sequence !== seatSequence) return
     seatMap.value = null
@@ -95,6 +104,7 @@ async function loadRoom() {
   loadingRoom.value = true
   roomError.value = ''
   room.value = null
+  targetWarning.value = ''
   seatMap.value = null
   selectedSlot.value = null
   selectedSeat.value = null
@@ -106,7 +116,9 @@ async function loadRoom() {
     const available = result.timeSlots.filter(
       (slot) => slot.status === 'active' && !isSlotStarted(date.value, slot.startTime, now.value),
     )
-    const firstAvailable = available.find((slot) => slot.id === route.query.slotId) ?? available[0]
+    const requestedSlot = typeof route.query.slotId === 'string' ? route.query.slotId : ''
+    const firstAvailable = requestedSlot ? available.find((slot) => slot.id === requestedSlot) : available[0]
+    if (requestedSlot && !firstAvailable) targetWarning.value = '推荐时段已失效或已经开始，请手动选择其他时段'
     if (firstAvailable) {
       selectedSlot.value = firstAvailable
       await loadSeats()
@@ -120,6 +132,7 @@ async function loadRoom() {
 }
 
 function selectSlot(slot: TimeSlot) {
+  targetWarning.value = ''
   selectedSlot.value = slot
   void loadSeats()
 }
@@ -129,7 +142,7 @@ function selectSeat(seat: SeatMapSeat) {
 }
 
 function goToReservation() {
-  if (!selectedSlot.value || !selectedSeat.value || !room.value) return
+  if (!selectedSlot.value || !selectedSeat.value || selectedSeat.value.status !== 'available' || !room.value) return
   now.value = new Date()
   if (disabledSlotIds.value.has(selectedSlot.value.id)) return
   void router.push({
@@ -148,7 +161,7 @@ watch(date, () => {
 })
 
 watch(
-  () => [route.params.id, route.query.date, route.query.slotId],
+  () => [route.params.id, route.query.date, route.query.slotId, route.query.seatId],
   () => {
     const next = routeDate()
     if (date.value !== next) date.value = next
@@ -186,6 +199,8 @@ onBeforeUnmount(() => {
         <el-button link type="primary" @click="loadRoom">重新加载</el-button>
       </template>
     </el-alert>
+
+    <el-alert v-if="targetWarning" type="warning" :title="targetWarning" :closable="false" show-icon />
 
     <div v-loading="loadingRoom" class="detail-loading">
       <template v-if="room">
@@ -314,7 +329,7 @@ onBeforeUnmount(() => {
           </div>
           <el-button
             type="primary"
-            :disabled="!selectedSeat || !selectedSlot || disabledSlotIds.has(selectedSlot.id)"
+            :disabled="!selectedSeat || selectedSeat.status !== 'available' || !selectedSlot || disabledSlotIds.has(selectedSlot.id)"
             @click="goToReservation"
           >
             前往预约
