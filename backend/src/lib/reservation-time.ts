@@ -1,4 +1,4 @@
-import { addBusinessDays, isValidBusinessDate, toBusinessDate } from './study-room-time.js';
+import { isValidBusinessDate } from './study-room-time.js';
 
 export const CHECK_IN_BEFORE_MINUTES = 30;
 export const CHECK_IN_AFTER_MINUTES = 15;
@@ -65,16 +65,8 @@ export function toBusinessIso(value: Date): string {
   return `${pick('year')}-${pick('month')}-${pick('day')}T${hour}:${pick('minute')}:${pick('second')}+08:00`;
 }
 
-export function shiftBusinessDays(date: string, days: number): string {
-  return addBusinessDays(date, days);
-}
-
 export function isBusinessDate(value: string): boolean {
   return isValidBusinessDate(value);
-}
-
-export function businessDateOf(value: Date): string {
-  return toBusinessDate(value);
 }
 
 export type DeadlineClass = 'due' | 'stale' | 'future';

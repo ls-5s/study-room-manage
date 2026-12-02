@@ -16,7 +16,6 @@ import { HttpError } from '../middleware/errors.js';
 import { currentRequestId } from '../lib/request-context.js';
 import type { AuthenticationModels } from '../models/index.js';
 import type { UserStatus } from '../models/user.model.js';
-import type { User } from '../models/user.model.js';
 import { toAdminUserView, toUserProfile } from './presenters.js';
 
 export interface ProfileUpdateInput {
@@ -341,8 +340,4 @@ export class UserService {
       return toAdminUserView(user);
     });
   }
-}
-
-export function isUserActive(user: User): boolean {
-  return user.status === 'active';
 }

@@ -10,9 +10,6 @@ import type {
   RoomInput,
   RoomMutationResult,
   RoomUpdateInput,
-  SeatBatchInput,
-  SeatBatchResult,
-  SeatUpdateInput,
   SlotMutationResult,
   TimeSlotInput,
   TimeSlotUpdateInput,
@@ -75,25 +72,6 @@ export async function updateRoomTimeSlot(
   input: TimeSlotUpdateInput,
 ): Promise<SlotMutationResult> {
   const response = await request.patch(`/admin/time-slots/${encodeURIComponent(slotId)}`, input)
-  return envelopeData(response)
-}
-
-export async function createSeatBatch(
-  roomId: string,
-  input: SeatBatchInput,
-): Promise<SeatBatchResult> {
-  const response = await request.post(
-    `/admin/study-rooms/${encodeURIComponent(roomId)}/seats`,
-    input,
-  )
-  return envelopeData(response)
-}
-
-export async function updateSeat(
-  seatId: string,
-  input: SeatUpdateInput,
-): Promise<SlotMutationResult> {
-  const response = await request.patch(`/admin/seats/${encodeURIComponent(seatId)}`, input)
   return envelopeData(response)
 }
 

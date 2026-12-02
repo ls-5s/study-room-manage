@@ -220,14 +220,6 @@ function normalizeLabel(value: string): string {
   return normalized;
 }
 
-function roomStatusLabel(status: StudyRoomStatus): string {
-  return status === 'open' ? '开放' : status === 'closed' ? '关闭' : '停用';
-}
-
-function seatStatusLabel(status: SeatStatus): string {
-  return status === 'available' ? '可用' : status === 'maintenance' ? '维修' : '停用';
-}
-
 function uniqueConflict(error: unknown): never {
   if (error instanceof UniqueConstraintError) {
     throw new HttpError(409, 'CONFLICT', '名称、时段名称、批次前缀、座位编号或坐标已存在');
@@ -1485,12 +1477,4 @@ export class StudyRoomService {
     });
     return { room: await this.getAdminRoom(result.roomId), autoClosed: result.autoClosed };
   }
-}
-
-export function describeRoomStatus(status: StudyRoomStatus): string {
-  return roomStatusLabel(status);
-}
-
-export function describeSeatStatus(status: SeatStatus): string {
-  return seatStatusLabel(status);
 }

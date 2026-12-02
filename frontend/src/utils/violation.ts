@@ -17,7 +17,3 @@ export const violationTypeLabels: Record<ViolationType, string> = {
 export function violationStatusTagType(status: ViolationStatus): 'danger' | 'info' {
   return status === 'active' ? 'danger' : 'info'
 }
-
-export function restrictionHint(until: string | null): string {
-  return until ? `当前处于预约限制期，截止至 ${until}` : '当前没有预约限制'
-}

@@ -1,5 +1,3 @@
-import type { AiFact, AiQuery } from '../../types/ai'
-
 export const aiDomainLabels: Record<string, string> = {
   users: '用户',
   rooms: '自习室',
@@ -203,42 +201,4 @@ export function formatAiCell(
     return number(value)
   }
   return readableValue(key, value, domain)
-}
-export function formatAiFact(fact: AiFact, metric?: string): string {
-  if (fact.value === null || (typeof fact.value === 'number' && !Number.isFinite(fact.value)))
-    return '暂无数据'
-  if (typeof fact.value === 'number') {
-    if (fact.unit === 'ratio')
-      return `${number(fact.value * 100)}${/(?:^|_)delta$/.test(fact.key) ? ' 个百分点' : '%'}`
-    if (fact.unit === 'percent' || fact.unit === '%') return `${number(fact.value)}%`
-    if (fact.unit === 'percentagePoints') return `${number(fact.value)} 个百分点`
-  }
-  const formatted = formatAiCell(fact.key, fact.value, metric)
-  return fact.unit && !['ratio', 'percent', '%', 'percentagePoints'].includes(fact.unit)
-    ? `${formatted} ${fact.unit}`
-    : formatted
-}
-export function describeAiQuery(query: AiQuery): { label: string; value: string }[] {
-  const conditions = [
-    { label: '查询模块', value: aiDomainLabels[query.domain] ?? query.domain },
-    { label: '查询方式', value: query.mode === 'aggregate' ? '汇总统计' : '明细列表' },
-    ...Object.entries(query.filters)
-      .filter(([, value]) => value !== undefined && value !== '')
-      .map(([key, value]) => ({
-        label: aiFieldLabel(key),
-        value: readableValue(key, value, query.domain),
-      })),
-  ]
-  if (!query.filters.dateFrom && !query.filters.dateTo)
-    conditions.push({ label: '日期范围', value: '未限定日期（以证据截止时间为准）' })
-  if (query.groupBy) conditions.push({ label: '分组方式', value: aiFieldLabel(query.groupBy) })
-  if (query.metric) conditions.push({ label: '统计指标', value: aiFieldLabel(query.metric) })
-  if (query.order)
-    conditions.push({ label: '排序', value: query.order === 'asc' ? '升序' : '降序' })
-  if (query.limit !== undefined) conditions.push({ label: '查询上限', value: `${query.limit} 条` })
-  if (query.comparePrevious) conditions.push({ label: '比较方式', value: '与上一期比较' })
-  if (query.inheritContext) conditions.push({ label: '会话条件', value: '沿用上一轮查询条件' })
-  if (query.usePreviousUsers)
-    conditions.push({ label: '用户范围', value: '沿用上一批用户的完整筛选条件' })
-  return conditions
 }

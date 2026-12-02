@@ -6,9 +6,9 @@ import {
   ReservationStatusLog,
   initReservationStatusLogModel,
 } from './reservation-status-log.model.js';
-import { RoomTimeSlot, initRoomTimeSlotModel } from './room-time-slot.model.js';
-import { Seat, initSeatModel } from './seat.model.js';
-import { StudyRoom, initStudyRoomModel } from './study-room.model.js';
+import { RoomTimeSlot } from './room-time-slot.model.js';
+import { Seat } from './seat.model.js';
+import { StudyRoom } from './study-room.model.js';
 import type { User } from './user.model.js';
 
 export interface ReservationModels {
@@ -49,18 +49,5 @@ export function createReservationModels(
     Seat: models.Seat,
     User: models.User,
     AuditLog: models.AuditLog,
-  };
-}
-
-export function createReservationModelsFromScratch(sequelize: Sequelize) {
-  // Scripts (job runner, demo seeding) need the resource tables too; initialize them here
-  // instead of requiring the HTTP wiring.
-  initStudyRoomModel(sequelize);
-  initRoomTimeSlotModel(sequelize);
-  initSeatModel(sequelize);
-  return {
-    StudyRoom,
-    RoomTimeSlot,
-    Seat,
   };
 }

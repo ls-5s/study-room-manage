@@ -153,31 +153,6 @@ export interface TimeSlotInput {
 
 export type TimeSlotUpdateInput = Partial<TimeSlotInput>
 
-export interface SeatBatchInput {
-  prefix: string
-  rows: number
-  columns: number
-  startRow: number
-  startColumn: number
-  skip: { row: number; column: number }[]
-}
-
-export interface SeatBatchResult {
-  roomId: string
-  count: number
-  room: AdminStudyRoomDetail
-}
-
-export interface SeatUpdateInput {
-  seatNo?: string
-  row?: number
-  column?: number
-  positionX?: number
-  positionY?: number
-  status?: SeatStaticStatus
-  remark?: string | null
-}
-
 export interface RoomMutationResult extends AdminStudyRoomDetail {
   autoClosed?: boolean
 }

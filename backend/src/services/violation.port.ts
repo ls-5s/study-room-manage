@@ -12,9 +12,3 @@ import type { Transaction } from 'sequelize';
 export interface ViolationPort {
   createFromNoShow(reservationId: string, transaction?: Transaction): Promise<void>;
 }
-
-export class NoopViolationPort implements ViolationPort {
-  async createFromNoShow(): Promise<void> {
-    // Intentionally empty: kept for tests that do not wire M04.
-  }
-}

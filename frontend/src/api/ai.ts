@@ -129,11 +129,6 @@ export async function sendAiMessage(
     ),
   )
 }
-export async function getAiTask(id: string, signal?: AbortSignal): Promise<AiTask> {
-  return envelopeData(
-    await request.get<ApiResponse<AiTask>>(`${root}/tasks/${segment(id)}`, config(signal)),
-  )
-}
 export async function cancelAiTask(id: string, signal?: AbortSignal): Promise<AiTask> {
   return envelopeData(
     await request.post<ApiResponse<AiTask>>(
