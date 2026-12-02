@@ -65,6 +65,8 @@ declare module 'vue' {
     RoomCard: typeof import('./components/study-room/RoomCard.vue')['default']
     RoomEditorDialog: typeof import('./components/study-room/RoomEditorDialog.vue')['default']
     RoomLayoutCanvas: typeof import('./components/study-room/RoomLayoutCanvas.vue')['default']
+    RoomPlanFullscreen: typeof import('./components/study-room/RoomPlanFullscreen.vue')['default']
+    RoomPlanLabels: typeof import('./components/study-room/RoomPlanLabels.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SeatBatchDialog: typeof import('./components/study-room/SeatBatchDialog.vue')['default']

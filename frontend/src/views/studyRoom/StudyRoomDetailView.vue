@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ArrowLeft, Calendar, Location, RefreshRight } from '@element-plus/icons-vue'
+import { ArrowLeft, Calendar, FullScreen, Location, RefreshRight } from '@element-plus/icons-vue'
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { getSeatMap, getStudyRoom } from '../../api/study-room'
 import { getPublicSystemConfig } from '../../api/system'
 import PublicSeatPlan from '../../components/study-room/PublicSeatPlan.vue'
+import RoomPlanFullscreen from '../../components/study-room/RoomPlanFullscreen.vue'
 import TimeSlotPicker from '../../components/study-room/TimeSlotPicker.vue'
 import type { SeatMapResult, SeatMapSeat, StudyRoomDetail, TimeSlot } from '../../types/study-room'
 import { RequestError } from '../../utils/request'
@@ -28,13 +29,16 @@ function routeDate() {
   const value = route.query.date
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return today
   const parsed = new Date(`${value}T00:00:00Z`)
-  return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value ? today : value
+  return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value
+    ? today
+    : value
 }
 const date = shallowRef(routeDate())
 const room = shallowRef<StudyRoomDetail | null>(null)
 const selectedSlot = shallowRef<TimeSlot | null>(null)
 const seatMap = shallowRef<SeatMapResult | null>(null)
 const selectedSeat = shallowRef<SeatMapSeat | null>(null)
+const fullscreenPlan = shallowRef(false)
 const loadingRoom = shallowRef(false)
 const loadingSeats = shallowRef(false)
 const roomError = shallowRef('')
@@ -143,11 +147,14 @@ watch(date, () => {
   void loadRoom()
 })
 
-watch(() => [route.params.id, route.query.date, route.query.slotId], () => {
-  const next = routeDate()
-  if (date.value !== next) date.value = next
-  else void loadRoom()
-})
+watch(
+  () => [route.params.id, route.query.date, route.query.slotId],
+  () => {
+    const next = routeDate()
+    if (date.value !== next) date.value = next
+    else void loadRoom()
+  },
+)
 
 onMounted(async () => {
   clock = setInterval(() => {
@@ -238,14 +245,19 @@ onBeforeUnmount(() => {
               </p>
               <p v-else>先选择开放时段</p>
             </div>
-            <el-button
-              v-if="selectedSlot"
-              :icon="RefreshRight"
-              :loading="loadingSeats"
-              @click="loadSeats"
-            >
-              刷新座位
-            </el-button>
+            <div class="plan-actions">
+              <el-button v-if="seatMap" :icon="FullScreen" @click="fullscreenPlan = true">
+                全屏展示
+              </el-button>
+              <el-button
+                v-if="selectedSlot"
+                :icon="RefreshRight"
+                :loading="loadingSeats"
+                @click="loadSeats"
+              >
+                刷新座位
+              </el-button>
+            </div>
           </div>
 
           <div class="legend" aria-label="座位状态图例">
@@ -271,6 +283,17 @@ onBeforeUnmount(() => {
             />
           </div>
         </section>
+
+        <RoomPlanFullscreen
+          v-if="seatMap"
+          v-model="fullscreenPlan"
+          :title="room.name"
+          :description="`${date} · ${selectedSlot?.label ?? ''} ${selectedSlot?.startTime ?? ''}–${selectedSlot?.endTime ?? ''}`"
+          :elements="room.layoutElements"
+          :seats="seatMap.seats"
+          :selected-seat="selectedSeat"
+          @select="selectSeat"
+        />
 
         <aside class="selection-bar">
           <div v-if="selectedSeat && selectedSlot">
@@ -328,6 +351,7 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 20px;
   min-height: 500px;
+  min-width: 0;
 }
 
 .room-header {
@@ -404,6 +428,16 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--surface) 76%, transparent);
+  min-width: 0;
+}
+
+.plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.plan-actions .el-button + .el-button {
+  margin-left: 0;
 }
 
 .section-heading {
@@ -472,6 +506,7 @@ onBeforeUnmount(() => {
 
 .seat-content {
   min-height: 180px;
+  min-width: 0;
 }
 
 .selection-bar {

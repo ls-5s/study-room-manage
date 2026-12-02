@@ -17,6 +17,8 @@ import {
   zoomAroundPoint,
 } from '../../utils/study-room-layout'
 import { staticSeatStatusLabels } from '../../utils/study-room'
+import { layoutElementName } from '../../utils/study-room-labels'
+import RoomPlanLabels from './RoomPlanLabels.vue'
 
 type ToolMode = 'select' | 'seat' | 'batch' | 'table-group' | LayoutElementType
 type Selection = { kind: 'seat' | 'element'; id: string } | null
@@ -37,10 +39,12 @@ const emit = defineEmits<{
   'add-seat': [position: { x: number; y: number }]
   'add-element': [element: LayoutElementInput]
   'batch-area': [area: { start: { x: number; y: number }; end: { x: number; y: number } }]
-  'table-group-area': [area: {
-    start: { x: number; y: number }
-    end: { x: number; y: number }
-  }]
+  'table-group-area': [
+    area: {
+      start: { x: number; y: number }
+      end: { x: number; y: number }
+    },
+  ]
   'drag-start': []
   'move-seat': [payload: { id: string; position: { x: number; y: number } }]
   'move-element': [payload: { id: string; position: { x: number; y: number } }]
@@ -79,16 +83,21 @@ const baseScale = computed(() =>
   Math.max(0.2, Math.min(fitWidth.value / 1200, fitHeight.value / 900)),
 )
 const density = computed(() => seatDensity(props.seats.length))
-const zones = computed(() => props.elements.filter((element) => element.type === 'zone'))
+const hoveredSeatId = ref('')
+const focusedSeatId = ref('')
+const visibleSeatIds = computed(() =>
+  [
+    props.selected?.kind === 'seat' ? props.selected.id : '',
+    hoveredSeatId.value,
+    focusedSeatId.value,
+  ].filter(Boolean),
+)
 const seatRotations = computed(
   () =>
     new Map(
       props.seats.map((seat) => [
         seat.clientId,
-        seatRotationForLayout(
-          { x: seat.positionX, y: seat.positionY },
-          props.elements,
-        ),
+        seatRotationForLayout({ x: seat.positionX, y: seat.positionY }, props.elements),
       ]),
     ),
 )
@@ -185,13 +194,21 @@ const aisleConflictIds = computed(
     new Set(
       props.seats
         .filter((seat) =>
-          isSeatInsideAisle(
-            { x: seat.positionX, y: seat.positionY },
-            props.elements,
-          ),
+          isSeatInsideAisle({ x: seat.positionX, y: seat.positionY }, props.elements),
         )
         .map((seat) => seat.clientId),
     ),
+)
+const labelSeats = computed(() =>
+  props.seats.map((seat) => ({
+    id: seat.clientId,
+    seatNo: seat.seatNo,
+    positionX: seat.positionX,
+    positionY: seat.positionY,
+    rotation: seatRotations.value.get(seat.clientId) ?? 0,
+    warning: aisleConflictIds.value.has(seat.clientId),
+    restored: seat.pendingRestore ?? false,
+  })),
 )
 
 function updateViewportSize() {
@@ -352,14 +369,6 @@ function isSelected(kind: 'seat' | 'element', id: string) {
   return props.selected?.kind === kind && props.selected.id === id
 }
 
-function elementLabel(element: LayoutElementInput) {
-  if (element.label) return element.label
-  if (element.type === 'wall') return '墙'
-  if (element.type === 'window') return '窗'
-  if (element.type === 'door') return '门'
-  return ''
-}
-
 watch(
   () => props.zoom,
   async (next, previous) => {
@@ -387,8 +396,7 @@ watch(
     if (!nextStageRect) return
     const targetX =
       nextStageRect.left - nextViewportRect.left + focus.anchor.x * nextStageRect.width
-    const targetY =
-      nextStageRect.top - nextViewportRect.top + focus.anchor.y * nextStageRect.height
+    const targetY = nextStageRect.top - nextViewportRect.top + focus.anchor.y * nextStageRect.height
     element.scrollLeft += targetX - focus.offsetX
     element.scrollTop += targetY - focus.offsetY
   },
@@ -424,7 +432,7 @@ watch(
     <div
       ref="stage"
       class="layout-stage"
-      :class="[`is-${mode}`, `is-${density}`, { 'is-zoomed': zoom >= 1.5 }]"
+      :class="[`is-${mode}`, `is-${density}`]"
       :style="stageStyle"
       @pointerdown="handleStagePointerDown"
     >
@@ -496,24 +504,11 @@ watch(
           height: `${element.height * 100}%`,
           transform: `translate(-50%, -50%) rotate(${element.rotation}deg)`,
         }"
-        :aria-label="`${elementLabel(element)}，可拖动`"
+        :aria-label="`${layoutElementName(element)}，可拖动`"
+        :title="layoutElementName(element)"
         @pointerdown="handleElementPointerDown($event, element)"
         @click.stop="selectElement(element)"
-      >
-        <span v-if="element.type !== 'wall'" class="element-label">{{ elementLabel(element) }}</span>
-      </button>
-
-      <span
-        v-for="zone in zones"
-        :key="`caption-${zone.id}`"
-        class="zone-caption"
-        :style="{
-          left: `${zone.x * 100}%`,
-          top: `${(zone.y - zone.height / 2) * 100}%`,
-        }"
-      >
-        {{ zone.label || '区域' }}
-      </span>
+      />
 
       <button
         v-for="seat in seats"
@@ -539,6 +534,10 @@ watch(
             ? '座位位于过道内'
             : seat.remark || staticSeatStatusLabels[seat.status]
         "
+        @pointerenter="hoveredSeatId = seat.clientId"
+        @pointerleave="hoveredSeatId = ''"
+        @focus="focusedSeatId = seat.clientId"
+        @blur="focusedSeatId = ''"
         @pointerdown="handleSeatPointerDown($event, seat)"
         @click.stop="selectSeat(seat)"
       >
@@ -547,8 +546,8 @@ watch(
           <rect class="seat-cushion" x="5" y="10" width="22" height="14" rx="4" />
           <path class="seat-legs" d="M8 24v2M24 24v2" />
         </svg>
-        <span class="seat-label">{{ seat.seatNo }}</span>
       </button>
+      <RoomPlanLabels :elements="elements" :seats="labelSeats" :visible-seat-ids="visibleSeatIds" />
     </div>
   </div>
 </template>
@@ -562,12 +561,13 @@ watch(
   overflow: auto;
   overscroll-behavior: contain;
   background:
-    radial-gradient(circle at 50% 38%, rgb(255 255 255 / 6%), transparent 55%),
-    var(--canvas);
+    radial-gradient(circle at 50% 38%, rgb(255 255 255 / 6%), transparent 55%), var(--canvas);
   scrollbar-color: var(--border-strong) transparent;
 }
 
 .layout-stage {
+  container-type: inline-size;
+  --seat-unit: clamp(0.25px, 0.104166667cqw, 3px);
   position: relative;
   margin: 12px auto;
   overflow: hidden;
@@ -757,12 +757,7 @@ watch(
   border-radius: 3px;
   color: #315b6a;
   background:
-    repeating-linear-gradient(
-      90deg,
-      rgb(111 169 190 / 34%) 0 7px,
-      transparent 7px 12px
-    ),
-    #edf7fa;
+    repeating-linear-gradient(90deg, rgb(111 169 190 / 34%) 0 7px, transparent 7px 12px), #edf7fa;
 }
 
 .element-door {
@@ -791,11 +786,7 @@ watch(
   border: 2px dashed #707672;
   border-radius: 8px;
   background:
-    repeating-linear-gradient(
-      135deg,
-      rgb(95 103 99 / 16%) 0 5px,
-      transparent 5px 12px
-    ),
+    repeating-linear-gradient(135deg, rgb(95 103 99 / 16%) 0 5px, transparent 5px 12px),
     rgb(235 238 232 / 88%);
 }
 
@@ -820,8 +811,7 @@ watch(
   border: 2px solid #8a6f4d;
   border-radius: 8px;
   color: #654b2e;
-  background:
-    linear-gradient(180deg, #faf6ee 0 68%, #e4d6bf 68% 100%);
+  background: linear-gradient(180deg, #faf6ee 0 68%, #e4d6bf 68% 100%);
   box-shadow: 0 3px 8px rgb(0 0 0 / 10%);
 }
 
@@ -830,8 +820,7 @@ watch(
   border: 2px solid #9b7b56;
   border-radius: 12px;
   color: #674b2e;
-  background:
-    linear-gradient(180deg, #fbf6ed 0 70%, #e8dcc8 70% 100%);
+  background: linear-gradient(180deg, #fbf6ed 0 70%, #e8dcc8 70% 100%);
   box-shadow:
     inset 0 0 0 4px rgb(255 255 255 / 42%),
     0 3px 9px rgb(0 0 0 / 12%);
@@ -853,105 +842,14 @@ watch(
   box-shadow: 0 3px 8px rgb(0 0 0 / 13%);
 }
 
-.element-label {
-  border: 1px solid #7c8490;
-  border-radius: 6px;
-  color: #46505c;
-  background: #ffffff;
-  font-size: 9px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.element-shelf .element-label {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max-content;
-  padding: 2px 4px;
-  line-height: 1.35;
-  opacity: 1;
-  transform: translate(-50%, -50%);
-}
-
-.element-shelf.is-vertical .element-label {
-  padding: 4px 2px;
-  text-orientation: upright;
-  writing-mode: vertical-rl;
-}
-
-.element-label {
-  padding: 3px 5px;
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-
-.layout-element.element-zone .element-label,
-.layout-element.element-aisle .element-label,
-.layout-element:hover .element-label,
-.layout-element:focus-visible .element-label,
-.layout-element.selected .element-label {
-  opacity: 1;
-}
-
-.element-wall .element-label {
-  display: none;
-}
-
-.element-door .element-label,
-.element-window .element-label {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 50%;
-  padding: 2px 5px;
-  border-color: currentColor;
-  background: color-mix(in srgb, #f7f8f7 92%, transparent);
-  transform: translateX(-50%);
-}
-
-.element-zone .element-label {
-  display: none;
-}
-
-.element-aisle .element-label {
-  border-style: dashed;
-  color: #505954;
-  background: rgb(249 250 247 / 96%);
-}
-
-.zone-caption {
-  position: absolute;
-  z-index: 6;
-  padding: 3px 7px;
-  border: 1px dashed #5f7a69;
-  border-radius: 6px;
-  color: #365843;
-  background: rgb(247 250 247 / 96%);
-  box-shadow: 0 2px 7px rgb(0 0 0 / 8%);
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1.1;
-  pointer-events: none;
-  transform: translate(-50%, calc(-100% - 4px));
-  white-space: nowrap;
-}
-
-.element-board .element-label,
-.element-service .element-label,
-.element-table .element-label,
-.element-shelf .element-label {
-  white-space: nowrap;
-}
-
 .layout-seat {
   --seat-fill: #edf0ee;
   --seat-border: #929e9b;
   --seat-back: #b8c1bf;
   position: absolute;
   z-index: 3;
-  width: 36px;
-  height: 42px;
+  width: calc(36 * var(--seat-unit));
+  height: calc(42 * var(--seat-unit));
   padding: 0;
   border: 0;
   background: transparent;
@@ -960,13 +858,13 @@ watch(
 }
 
 .layout-stage.is-compact .layout-seat {
-  width: 32px;
-  height: 38px;
+  width: calc(32 * var(--seat-unit));
+  height: calc(38 * var(--seat-unit));
 }
 
 .layout-stage.is-dense .layout-seat {
-  width: 26px;
-  height: 32px;
+  width: calc(26 * var(--seat-unit));
+  height: calc(32 * var(--seat-unit));
 }
 
 .layout-seat:active {
@@ -977,20 +875,20 @@ watch(
   position: absolute;
   top: 0;
   left: 50%;
-  width: 32px;
-  height: 28px;
+  width: calc(32 * var(--seat-unit));
+  height: calc(28 * var(--seat-unit));
   overflow: visible;
   transform: translateX(-50%);
 }
 
 .layout-stage.is-compact .seat-shape {
-  width: 28px;
-  height: 25px;
+  width: calc(28 * var(--seat-unit));
+  height: calc(25 * var(--seat-unit));
 }
 
 .layout-stage.is-dense .seat-shape {
-  width: 24px;
-  height: 21px;
+  width: calc(24 * var(--seat-unit));
+  height: calc(21 * var(--seat-unit));
 }
 
 .seat-back {
@@ -1016,46 +914,6 @@ watch(
   stroke-linecap: round;
 }
 
-.seat-label {
-  position: absolute;
-  top: 28px;
-  left: 50%;
-  display: grid;
-  min-width: 30px;
-  height: 14px;
-  place-items: center;
-  overflow: hidden;
-  padding: 0 3px;
-  border-radius: 5px;
-  color: #566063;
-  background: color-mix(in srgb, var(--seat-fill) 72%, white);
-  font-size: 8.5px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  transition:
-    opacity 120ms ease,
-    transform 120ms ease;
-}
-
-.layout-stage.is-compact .seat-label,
-.layout-stage.is-dense .seat-label {
-  opacity: 0;
-  transform: translate(-50%, 4px);
-}
-
-.layout-stage.is-compact .layout-seat:hover .seat-label,
-.layout-stage.is-compact .layout-seat:focus-visible .seat-label,
-.layout-stage.is-compact .layout-seat.selected .seat-label,
-.layout-stage.is-dense .layout-seat:hover .seat-label,
-.layout-stage.is-dense .layout-seat:focus-visible .seat-label,
-.layout-stage.is-dense .layout-seat.selected .seat-label,
-.layout-stage.is-zoomed .seat-label {
-  opacity: 1;
-  transform: translateX(-50%);
-}
-
 .layout-seat:hover .seat-cushion,
 .layout-seat:focus-visible .seat-cushion {
   stroke: var(--accent);
@@ -1072,18 +930,13 @@ watch(
   stroke-width: 2.8;
 }
 
-.layout-seat.in-aisle .seat-label {
-  color: var(--status-bad);
-  background: var(--status-bad-tint);
-}
-
 .layout-seat.in-aisle .seat-cushion {
   stroke: var(--status-bad);
   stroke-width: 2.5;
   stroke-dasharray: 4 2;
 }
 
-.layout-seat.restored .seat-label::after {
+.layout-seat.restored::after {
   position: absolute;
   top: -5px;
   right: -5px;

@@ -1,55 +1,60 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { LayoutElementInput, SeatMapSeat } from '../../types/study-room'
 import { seatDensity, seatRotationForLayout } from '../../utils/study-room-layout'
 import { seatStatusLabels } from '../../utils/study-room'
+import { layoutElementName } from '../../utils/study-room-labels'
+import RoomPlanLabels from './RoomPlanLabels.vue'
 
 const props = defineProps<{
   elements: LayoutElementInput[]
   seats: SeatMapSeat[]
   selectedId: string
+  expanded?: boolean
+  viewportWidth?: number
 }>()
 
 const emit = defineEmits<{
   select: [seat: SeatMapSeat]
 }>()
 
-const elementLabels: Record<LayoutElementInput['type'], string> = {
-  wall: '',
-  door: '门',
-  window: '窗',
-  label: '文字',
-  aisle: '过道',
-  zone: '区域',
-  board: '白板',
-  service: '服务台',
-  table: '阅览桌',
-  shelf: '书架',
-}
-
 function isSelectable(seat: SeatMapSeat) {
   return seat.status === 'available'
 }
 
 const density = computed(() => seatDensity(props.seats.length))
-const zones = computed(() => props.elements.filter((element) => element.type === 'zone'))
+const hoveredSeatId = ref('')
+const focusedSeatId = ref('')
+const visibleSeatIds = computed(() =>
+  [props.selectedId, hoveredSeatId.value, focusedSeatId.value].filter(Boolean),
+)
 const seatRotations = computed(
   () =>
     new Map(
       props.seats.map((seat) => [
         seat.id,
-        seatRotationForLayout(
-          { x: seat.positionX, y: seat.positionY },
-          props.elements,
-        ),
+        seatRotationForLayout({ x: seat.positionX, y: seat.positionY }, props.elements),
       ]),
     ),
+)
+const labelSeats = computed(() =>
+  props.seats.map((seat) => ({
+    id: seat.id,
+    seatNo: seat.seatNo,
+    positionX: seat.positionX,
+    positionY: seat.positionY,
+    rotation: seatRotations.value.get(seat.id) ?? 0,
+  })),
 )
 </script>
 
 <template>
-  <div class="public-plan-wrap">
-    <div class="public-stage" :class="`is-${density}`">
+  <div class="public-plan-wrap" :class="{ expanded }">
+    <div
+      class="public-stage"
+      :class="`is-${density}`"
+      :style="viewportWidth ? { width: `${viewportWidth}px`, minWidth: 0 } : undefined"
+    >
       <div class="plan-boundary" aria-hidden="true" />
       <div
         v-for="element in elements"
@@ -63,24 +68,10 @@ const seatRotations = computed(
           height: `${element.height * 100}%`,
           transform: `translate(-50%, -50%) rotate(${element.rotation}deg)`,
         }"
-        aria-hidden="true"
-      >
-        <span v-if="element.type !== 'wall'" class="element-label">
-          {{ element.label || elementLabels[element.type] }}
-        </span>
-      </div>
-
-      <span
-        v-for="zone in zones"
-        :key="`caption-${zone.id}`"
-        class="zone-caption"
-        :style="{
-          left: `${zone.x * 100}%`,
-          top: `${(zone.y - zone.height / 2) * 100}%`,
-        }"
-      >
-        {{ zone.label || '区域' }}
-      </span>
+        :title="layoutElementName(element)"
+        role="img"
+        :aria-label="layoutElementName(element)"
+      />
 
       <button
         v-for="seat in seats"
@@ -95,7 +86,11 @@ const seatRotations = computed(
           '--seat-rotation': `${seatRotations.get(seat.id) ?? 0}deg`,
         }"
         :aria-label="`${seat.seatNo}，${seatStatusLabels[seat.status]}${seat.disabledReason ? `，${seat.disabledReason}` : ''}`"
-        :title="seat.disabledReason || seatStatusLabels[seat.status]"
+        :title="`${seat.seatNo}，${seat.disabledReason || seatStatusLabels[seat.status]}`"
+        @pointerenter="hoveredSeatId = seat.id"
+        @pointerleave="hoveredSeatId = ''"
+        @focus="focusedSeatId = seat.id"
+        @blur="focusedSeatId = ''"
         @click="isSelectable(seat) && emit('select', seat)"
       >
         <svg class="seat-shape" viewBox="0 0 32 28" aria-hidden="true">
@@ -103,8 +98,8 @@ const seatRotations = computed(
           <rect class="seat-cushion" x="5" y="10" width="22" height="14" rx="4" />
           <path class="seat-legs" d="M8 24v2M24 24v2" />
         </svg>
-        <span class="seat-label">{{ seat.seatNo }}</span>
       </button>
+      <RoomPlanLabels :elements="elements" :seats="labelSeats" :visible-seat-ids="visibleSeatIds" />
     </div>
   </div>
 </template>
@@ -117,6 +112,8 @@ const seatRotations = computed(
 }
 
 .public-stage {
+  container-type: inline-size;
+  --seat-unit: clamp(0.25px, 0.104166667cqw, 3px);
   position: relative;
   width: min(100%, 960px);
   margin: 0 auto;
@@ -141,6 +138,10 @@ const seatRotations = computed(
     0 18px 42px rgb(0 0 0 / 10%);
 }
 
+.expanded .public-stage {
+  width: min(100%, calc((100cqh - 8px) * 1.6));
+}
+
 .plan-boundary {
   position: absolute;
   z-index: 1;
@@ -160,7 +161,7 @@ const seatRotations = computed(
   min-width: 6px;
   min-height: 6px;
   place-items: center;
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 .element-wall {
@@ -173,11 +174,7 @@ const seatRotations = computed(
   border: 2px dashed #707672;
   border-radius: 8px;
   background:
-    repeating-linear-gradient(
-      135deg,
-      rgb(95 103 99 / 16%) 0 5px,
-      transparent 5px 12px
-    ),
+    repeating-linear-gradient(135deg, rgb(95 103 99 / 16%) 0 5px, transparent 5px 12px),
     rgb(235 238 232 / 88%);
 }
 
@@ -192,12 +189,7 @@ const seatRotations = computed(
   border: 1.5px solid #5d7f8c;
   border-radius: 3px;
   background:
-    repeating-linear-gradient(
-      90deg,
-      rgb(111 169 190 / 34%) 0 7px,
-      transparent 7px 12px
-    ),
-    #edf7fa;
+    repeating-linear-gradient(90deg, rgb(111 169 190 / 34%) 0 7px, transparent 7px 12px), #edf7fa;
 }
 
 .element-door {
@@ -229,16 +221,14 @@ const seatRotations = computed(
   border: 2px solid #8a6f4d;
   border-radius: 8px;
   color: #654b2e;
-  background:
-    linear-gradient(180deg, #faf6ee 0 68%, #e4d6bf 68% 100%);
+  background: linear-gradient(180deg, #faf6ee 0 68%, #e4d6bf 68% 100%);
 }
 
 .element-table {
   border: 2px solid #9b7b56;
   border-radius: 12px;
   color: #674b2e;
-  background:
-    linear-gradient(180deg, #fbf6ed 0 70%, #e8dcc8 70% 100%);
+  background: linear-gradient(180deg, #fbf6ed 0 70%, #e8dcc8 70% 100%);
   box-shadow: inset 0 0 0 4px rgb(255 255 255 / 42%);
 }
 
@@ -257,107 +247,14 @@ const seatRotations = computed(
     #e8d7bf;
 }
 
-.element-label {
-  padding: 3px 6px;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  background: rgb(255 255 255 / 90%);
-  font-size: 9px;
-  font-weight: 600;
-  line-height: 1;
-  opacity: 0;
-  white-space: nowrap;
-}
-
-.element-aisle .element-label {
-  position: absolute;
-  top: 8px;
-  left: 10px;
-  border-style: dashed;
-  opacity: 1;
-}
-
-.element-aisle .element-label {
-  color: #59605c;
-  border-style: dashed;
-}
-
-.element-zone .element-label {
-  display: none;
-}
-
-.zone-caption {
-  position: absolute;
-  z-index: 5;
-  padding: 3px 7px;
-  border: 1px dashed #5f7a69;
-  border-radius: 6px;
-  color: #365843;
-  background: rgb(247 250 247 / 96%);
-  box-shadow: 0 2px 7px rgb(0 0 0 / 8%);
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1.1;
-  pointer-events: none;
-  transform: translate(-50%, calc(-100% - 4px));
-  white-space: nowrap;
-}
-
-.element-door .element-label,
-.element-window .element-label {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.element-door .element-label {
-  color: #774936;
-}
-
-.element-window .element-label {
-  color: #315b6a;
-}
-
-.element-board .element-label {
-  color: #415d4e;
-}
-
-.element-service .element-label {
-  color: #654b2e;
-}
-
-.element-table .element-label {
-  color: #674b2e;
-}
-
-.element-shelf .element-label {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max-content;
-  padding: 2px 4px;
-  color: #4f432f;
-  background: rgb(247 241 232 / 94%);
-  line-height: 1.35;
-  opacity: 1;
-  transform: translate(-50%, -50%);
-}
-
-.element-shelf.is-vertical .element-label {
-  padding: 4px 2px;
-  text-orientation: upright;
-  writing-mode: vertical-rl;
-}
-
 .plan-seat {
   --seat-fill: #edf0ee;
   --seat-border: #929e9b;
   --seat-back: #b8c1bf;
   position: absolute;
   z-index: 4;
-  width: 36px;
-  height: 42px;
+  width: calc(36 * var(--seat-unit));
+  height: calc(42 * var(--seat-unit));
   padding: 0;
   border: 0;
   background: transparent;
@@ -366,33 +263,33 @@ const seatRotations = computed(
 }
 
 .public-stage.is-compact .plan-seat {
-  width: 32px;
-  height: 38px;
+  width: calc(32 * var(--seat-unit));
+  height: calc(38 * var(--seat-unit));
 }
 
 .public-stage.is-dense .plan-seat {
-  width: 26px;
-  height: 32px;
+  width: calc(26 * var(--seat-unit));
+  height: calc(32 * var(--seat-unit));
 }
 
 .seat-shape {
   position: absolute;
   top: 0;
   left: 50%;
-  width: 32px;
-  height: 28px;
+  width: calc(32 * var(--seat-unit));
+  height: calc(28 * var(--seat-unit));
   overflow: visible;
   transform: translateX(-50%);
 }
 
 .public-stage.is-compact .seat-shape {
-  width: 28px;
-  height: 25px;
+  width: calc(28 * var(--seat-unit));
+  height: calc(25 * var(--seat-unit));
 }
 
 .public-stage.is-dense .seat-shape {
-  width: 24px;
-  height: 21px;
+  width: calc(24 * var(--seat-unit));
+  height: calc(21 * var(--seat-unit));
 }
 
 .seat-back {
@@ -416,43 +313,6 @@ const seatRotations = computed(
   stroke: var(--seat-border);
   stroke-width: 2;
   stroke-linecap: round;
-}
-
-.seat-label {
-  position: absolute;
-  top: 28px;
-  left: 50%;
-  display: grid;
-  min-width: 30px;
-  height: 14px;
-  place-items: center;
-  padding: 0 3px;
-  border-radius: 5px;
-  color: #566063;
-  background: color-mix(in srgb, var(--seat-fill) 72%, white);
-  font-size: 8.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  transition:
-    opacity 120ms ease,
-    transform 120ms ease;
-}
-
-.public-stage.is-compact .seat-label,
-.public-stage.is-dense .seat-label {
-  opacity: 0;
-  transform: translate(-50%, 4px);
-}
-
-.public-stage.is-compact .plan-seat:hover:not(:disabled) .seat-label,
-.public-stage.is-compact .plan-seat:focus-visible .seat-label,
-.public-stage.is-compact .plan-seat.selected .seat-label,
-.public-stage.is-dense .plan-seat:hover:not(:disabled) .seat-label,
-.public-stage.is-dense .plan-seat:focus-visible .seat-label,
-.public-stage.is-dense .plan-seat.selected .seat-label {
-  opacity: 1;
-  transform: translateX(-50%);
 }
 
 .plan-seat:hover:not(:disabled) .seat-cushion,
