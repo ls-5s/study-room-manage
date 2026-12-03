@@ -3,7 +3,7 @@ import { cancelAiTask, streamAiTask } from '../api/ai'
 import { RequestError } from '../utils/request'
 import type { AiReport, AiTask } from '../types/ai'
 
-export function isAiTaskActive(task: AiTask | null): boolean {
+function isAiTaskActive(task: AiTask | null): boolean {
   return task?.state === 'queued' || task?.state === 'running'
 }
 

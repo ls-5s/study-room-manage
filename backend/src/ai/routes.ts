@@ -38,7 +38,7 @@ function pagination(request: Request) {
     pageSize: number(request.query.pageSize, 20, 100),
   };
 }
-export function publicEvidence(item: AiEvidence): AiEvidence {
+function publicEvidence(item: AiEvidence): AiEvidence {
   return { ...item, rows: item.rows.slice(0, 20) };
 }
 

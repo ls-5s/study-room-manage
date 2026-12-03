@@ -130,7 +130,7 @@ function authConfig(env: NodeJS.ProcessEnv): AuthConfig {
   };
 }
 
-export function readDatabaseConfig(env: NodeJS.ProcessEnv): DatabaseConfig {
+function readDatabaseConfig(env: NodeJS.ProcessEnv): DatabaseConfig {
   return {
     host: hostname(env, 'DB_HOST', '127.0.0.1'),
     port: integer(env, 'DB_PORT', 3306),

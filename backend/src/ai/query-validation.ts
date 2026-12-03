@@ -16,7 +16,7 @@ export class QueryClarification extends Error {
 const dates = ['dateFrom', 'dateTo'];
 const people = ['userId', 'role'];
 const resources = ['roomId', 'seatId', 'slotId'];
-export const queryRules: Record<AiDomain, { filters: string[]; groups: string[]; metrics: string[]; statuses: string[] }> = {
+const queryRules: Record<AiDomain, { filters: string[]; groups: string[]; metrics: string[]; statuses: string[] }> = {
   users: {
     filters: [...dates, ...people, 'keyword', 'status'],
     groups: ['role', 'status', 'day'],

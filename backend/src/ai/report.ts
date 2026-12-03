@@ -1,6 +1,6 @@
 import type { AiEvidence, AiFact, AiNarrative, AiStatement, AiTool } from './contracts.js';
 
-export function renderAiFact(fact: AiFact): string {
+function renderAiFact(fact: AiFact): string {
   if (fact.value === null) return '暂无可计算数据';
   if (typeof fact.value === 'boolean') return fact.value ? '是' : '否';
   if (

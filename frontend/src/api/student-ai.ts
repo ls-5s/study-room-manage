@@ -73,7 +73,7 @@ export async function getStudentMessages(
     ),
   )
 }
-export function studentSubmissionBody(input: StudentSubmission): StudentSubmission {
+function studentSubmissionBody(input: StudentSubmission): StudentSubmission {
   // Choices are resolved by the server; never forward a query or arbitrary properties.
   return {
     content: input.content,

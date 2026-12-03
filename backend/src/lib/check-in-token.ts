@@ -22,11 +22,11 @@ export interface CheckInVerifyResult {
  * room's nonce is rotated. `issuedAt` is signed so the shown code can be traced to the moment
  * it was generated.
  */
-export function canonicalCheckInText(roomId: string, nonce: string, issuedAt: string): string {
+function canonicalCheckInText(roomId: string, nonce: string, issuedAt: string): string {
   return `${roomId}|${nonce}|${issuedAt}`;
 }
 
-export function signCheckInPayload(
+function signCheckInPayload(
   secret: string,
   roomId: string,
   nonce: string,

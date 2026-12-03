@@ -6,7 +6,7 @@ function isAppTheme(value: string | null): value is AppTheme {
   return value === 'light' || value === 'dark'
 }
 
-export function resolveInitialTheme(): AppTheme {
+function resolveInitialTheme(): AppTheme {
   if (typeof window === 'undefined') return 'light'
 
   try {
