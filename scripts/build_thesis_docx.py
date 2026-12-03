@@ -326,7 +326,7 @@ def add_image(doc, path, width_cm=15.5):
         w, h = im.size
     target = width_cm
     path_norm = path.replace("\\", "/")
-    if w and h and re.search(r"fig4-(?:[4-9]|1[0-3])\.png$", path_norm):
+    if w and h and re.search(r"fig4-(?:[4-9]|1[0-9]|2[0-4])\.png$", path_norm):
         # 实体属性图按高度 283.5 pt（参考 275-291）
         target = min(width_cm, 10.0 * w / h)
     elif w and h and (h / w) * target > 18.3:
