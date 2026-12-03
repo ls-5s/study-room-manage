@@ -42,7 +42,6 @@ import type {
 } from '../../types/study-room'
 import {
   clampSeatPosition,
-  clampZoom,
   generateSeatGridInBounds,
   generateTableGroupInBounds,
   isSeatInsideAisle,
@@ -640,7 +639,7 @@ function changeMode(nextMode: ToolMode) {
 }
 
 function zoomBy(delta: number) {
-  zoom.value = clampZoom(zoom.value + delta)
+  zoom.value = Math.round(Math.min(10, Math.max(0.5, zoom.value + delta)) * 10) / 10
 }
 
 async function saveLayout() {
@@ -843,6 +842,8 @@ watch(
           :icon="inspectorOpen ? Fold : Expand"
           :aria-label="inspectorOpen ? '收起属性栏' : '展开属性栏'"
           :title="inspectorOpen ? '收起属性栏' : '展开属性栏'"
+          :aria-expanded="inspectorOpen"
+          aria-controls="layout-inspector"
           @click="inspectorOpen = !inspectorOpen"
         />
       </div>
@@ -1148,7 +1149,12 @@ watch(
             </footer>
           </main>
 
-          <aside class="inspector" aria-label="布局属性">
+          <aside
+            id="layout-inspector"
+            class="inspector"
+            aria-label="布局属性"
+            :inert="!inspectorOpen"
+          >
             <div class="inspector-tabs">
               <button
                 type="button"
@@ -1433,6 +1439,7 @@ watch(
 
 .layout-heading {
   min-width: 0;
+  max-width: 100%;
   gap: 18px;
 }
 
@@ -1452,6 +1459,7 @@ watch(
 
 .heading-copy {
   min-width: 0;
+  max-width: 100%;
 }
 
 .heading-copy h1 {
@@ -2157,6 +2165,16 @@ watch(
 }
 
 @media (max-width: 900px) {
+  .editor-shell {
+    grid-template-rows: 60px minmax(0, 1fr);
+  }
+
+  .editor-toolbar .icon-tool,
+  .editor-toolbar .zoom-value {
+    min-width: 44px;
+    height: 44px;
+  }
+
   .layout-header {
     align-items: flex-start;
     flex-direction: column;

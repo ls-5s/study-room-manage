@@ -15,7 +15,6 @@ import {
   seatDensity,
   seatCapacityScale,
   seatRotationForLayout,
-  zoomAroundPoint,
 } from '../../utils/study-room-layout'
 import { staticSeatStatusLabels } from '../../utils/study-room'
 import { layoutElementName } from '../../utils/study-room-labels'
@@ -78,10 +77,10 @@ let pendingZoomFocus:
   | undefined
 
 const ASPECT_RATIO = 1.6
-const fitWidth = computed(() => Math.max(320, viewportSize.width - 24))
+const fitWidth = computed(() => Math.max(1, viewportSize.width - 24))
 const fitHeight = computed(() => Math.max(240, viewportSize.height - 24))
 const baseScale = computed(() =>
-  Math.max(0.2, Math.min(fitWidth.value / 1200, fitHeight.value / 750)),
+  Math.max(1 / 1200, Math.min(fitWidth.value / 1200, fitHeight.value / 750)),
 )
 const density = computed(() => seatDensity(props.seats.length))
 const hoveredSeatId = ref('')
@@ -314,6 +313,8 @@ function startDrag(event: PointerEvent, kind: 'seat' | 'element', id: string) {
   emit('drag-start')
   window.addEventListener('pointermove', handleDragMove)
   window.addEventListener('pointerup', endDrag, { once: true })
+  window.addEventListener('pointercancel', endDrag, { once: true })
+  window.addEventListener('blur', endDrag, { once: true })
 }
 
 function handleSeatPointerDown(event: PointerEvent, seat: LayoutDraftSeat) {
@@ -344,19 +345,23 @@ function handleWheel(event: WheelEvent) {
   event.preventDefault()
   const viewportRect = viewport.value?.getBoundingClientRect()
   const anchor = pointerPosition(event)
-  const result = zoomAroundPoint(props.zoom, event.deltaY > 0 ? -0.1 : 0.1, anchor)
-  if (result.zoom === props.zoom || !viewportRect) return
+  const delta = event.deltaY > 0 ? -0.1 : 0.1
+  const nextZoom = Math.max(0.5, Math.min(10, Math.round((props.zoom + delta) * 10) / 10))
+  if (nextZoom === props.zoom || !viewportRect) return
   pendingZoomFocus = {
-    anchor: result.anchor,
+    anchor,
     offsetX: event.clientX - viewportRect.left,
     offsetY: event.clientY - viewportRect.top,
   }
-  emit('zoom-delta', result.zoom - props.zoom)
+  emit('zoom-delta', nextZoom - props.zoom)
 }
 
 function endDrag() {
   drag = undefined
   window.removeEventListener('pointermove', handleDragMove)
+  window.removeEventListener('pointerup', endDrag)
+  window.removeEventListener('pointercancel', endDrag)
+  window.removeEventListener('blur', endDrag)
   if (suppressClick) {
     window.setTimeout(() => {
       suppressClick = false
@@ -423,7 +428,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   window.cancelAnimationFrame(resizeFrame)
-  window.removeEventListener('pointermove', handleDragMove)
+  endDrag()
   viewport.value?.removeEventListener('wheel', handleWheel)
   clearDrawingListeners()
 })
@@ -602,6 +607,15 @@ watch(
     0 1px 1px rgb(0 0 0 / 6%),
     0 24px 64px rgb(0 0 0 / 18%);
   cursor: default;
+  touch-action: none;
+}
+
+.layout-stage.is-select {
+  touch-action: pan-x pan-y;
+}
+
+.layout-seat,
+.layout-element {
   touch-action: none;
 }
 

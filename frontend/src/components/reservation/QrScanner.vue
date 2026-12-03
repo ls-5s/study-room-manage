@@ -174,6 +174,8 @@ onBeforeUnmount(stopCamera)
 <style scoped>
 .qr-scanner {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 16px;
   border: 1px dashed var(--border-strong);
@@ -205,8 +207,10 @@ onBeforeUnmount(stopCamera)
 
 .scanner-body {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  justify-items: start;
+  justify-items: stretch;
 }
 
 .video-shell {
@@ -238,6 +242,10 @@ onBeforeUnmount(stopCamera)
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.scanner-actions .el-button + .el-button {
+  margin-left: 0;
 }
 
 .file-input {

@@ -743,6 +743,31 @@ button {
     max-width: 100%;
   }
 
+  .page-hero {
+    min-height: 0;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--space-300);
+    padding: var(--space-300);
+    border-radius: var(--radius-lg);
+  }
+
+  .page-hero h1 {
+    font-size: 2rem;
+  }
+
+  .page-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .surface-panel,
+  .toolbar-panel {
+    padding: var(--space-200);
+  }
+}
+
+@media (max-width: 900px), (max-height: 600px) {
   .el-dialog:not(.is-fullscreen) {
     display: flex;
     max-width: calc(100vw - 24px);
@@ -798,21 +823,34 @@ button {
     overflow-y: auto;
   }
 
+  .el-picker__popper:has(.el-date-picker),
+  .el-picker__popper:has(.el-date-range-picker) {
+    position: fixed !important;
+    inset: 50% auto auto 50% !important;
+    transform: translate(-50%, -50%) !important;
+  }
+
+  .el-picker__popper .el-popper__arrow {
+    display: none;
+  }
+
   .el-picker-panel__body {
     min-width: 0;
   }
 
-  .el-date-range-picker .el-picker-panel__body {
+  .el-picker__popper .el-picker-panel.el-date-range-picker .el-picker-panel__body {
     display: grid;
+    width: 100%;
+    min-width: 0;
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .el-date-range-picker__content {
+  .el-picker__popper .el-date-range-picker .el-picker-panel__content {
     width: 100%;
     padding: 10px;
   }
 
-  .el-date-range-picker__content.is-left {
+  .el-date-range-picker .el-date-range-picker__content.is-left {
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
@@ -820,29 +858,6 @@ button {
   .el-date-picker .el-picker-panel__content {
     width: auto;
     margin: 12px;
-  }
-
-  .page-hero {
-    min-height: 0;
-    align-items: flex-start;
-    flex-direction: column;
-    gap: var(--space-300);
-    padding: var(--space-300);
-    border-radius: var(--radius-lg);
-  }
-
-  .page-hero h1 {
-    font-size: 2rem;
-  }
-
-  .page-actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .surface-panel,
-  .toolbar-panel {
-    padding: var(--space-200);
   }
 }
 

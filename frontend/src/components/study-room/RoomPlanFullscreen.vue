@@ -3,9 +3,10 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { FullScreen, Minus, Plus } from '@element-plus/icons-vue'
 import type { LayoutElementInput, SeatMapSeat } from '../../types/study-room'
 import { seatStatusLabels } from '../../utils/study-room'
+import { seatCapacityScale, seatDensity } from '../../utils/study-room-layout'
 import PublicSeatPlan from './PublicSeatPlan.vue'
 
-defineProps<{
+const props = defineProps<{
   title: string
   description: string
   elements: LayoutElementInput[]
@@ -19,6 +20,13 @@ const viewport = ref<HTMLElement | null>(null)
 const zoom = ref(1)
 const fitWidth = ref(0)
 const planWidth = computed(() => fitWidth.value * zoom.value)
+// Keep dense rooms selectable on narrow screens without enlarging overlapping hit areas.
+const maxZoom = computed(() => {
+  const density = seatDensity(props.seats.length)
+  const seatWidth = density === 'dense' ? 26 : density === 'compact' ? 32 : 36
+  const targetWidth = (24 * 960) / (seatWidth * seatCapacityScale(props.seats.length))
+  return Math.max(3, Math.ceil((targetWidth / Math.max(1, fitWidth.value)) * 10) / 10)
+})
 let resizeObserver: ResizeObserver | undefined
 
 watch(visible, () => {
@@ -57,7 +65,7 @@ async function changeZoom(value: number, pointer?: { x: number; y: number }) {
   const planY =
     (element.scrollTop + y - Math.max(0, (element.clientHeight - previousHeight) / 2)) /
     previousHeight
-  zoom.value = Math.max(1, Math.min(3, Math.round(value * 10) / 10))
+  zoom.value = Math.max(1, Math.min(maxZoom.value, Math.round(value * 10) / 10))
   await nextTick()
   element.scrollLeft =
     planX * planWidth.value + Math.max(0, (element.clientWidth - planWidth.value) / 2) - x
@@ -122,7 +130,7 @@ onBeforeUnmount(stopObserving)
       <output aria-live="polite">{{ Math.round(zoom * 100) }}%</output>
       <el-button
         :icon="Plus"
-        :disabled="zoom >= 3"
+        :disabled="zoom >= maxZoom"
         aria-label="放大平面图"
         @click="changeZoom(zoom + 0.2)"
       />
@@ -286,6 +294,15 @@ onBeforeUnmount(stopObserving)
   }
   .fullscreen-tools small {
     display: none;
+  }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .fullscreen-heading .el-button,
+  .fullscreen-tools .el-button,
+  .fullscreen-footer .el-button {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 </style>

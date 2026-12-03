@@ -128,6 +128,8 @@ async function onDetected(text: string) {
 <style scoped>
 .check-in-panel {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 24px;
   border: 1px solid var(--border);
@@ -157,7 +159,22 @@ async function onDetected(text: string) {
 
 .check-in-panel footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.check-in-panel footer .el-button + .el-button {
+  margin-left: 0;
+}
+
+@media (max-width: 600px) {
+  .check-in-panel {
+    padding: 16px;
+  }
+
+  .check-in-panel header {
+    flex-wrap: wrap;
+  }
 }
 </style>

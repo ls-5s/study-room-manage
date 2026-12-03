@@ -188,6 +188,7 @@ onMounted(() => {
 
 .detail-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-height: 260px;
 }
