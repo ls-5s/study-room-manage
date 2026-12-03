@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath, URL } from 'node:url'
 import process from 'node:process'
 import console from 'node:console'
+import { setTimeout as delay } from 'node:timers/promises'
 
 /* global document, window, Event, sessionStorage */
 
@@ -80,6 +81,8 @@ async function touch(cdp, type, x, y) {
     type,
     touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x, y }],
   })
+  // CDP may acknowledge before Chromium dispatches a coalesced pointermove.
+  await delay(40)
 }
 
 async function editor(width, state) {
@@ -89,6 +92,7 @@ async function editor(width, state) {
   await page.goto(`${origin}/admin/study-rooms/3/layout`)
   const seat = page.locator('.layout-seat').first()
   await seat.waitFor()
+  await page.waitForTimeout(250)
   assert.equal(await page.locator('.layout-seat').count(), 24)
   const initial = await seat.getAttribute('style')
   const viewport = page.locator('.canvas-viewport')
@@ -118,6 +122,9 @@ async function editor(width, state) {
     await seat.waitFor()
   }
 
+  await seat.scrollIntoViewIfNeeded()
+  // Reload resets zoom; wait for ResizeObserver to settle the fitted geometry.
+  await page.waitForTimeout(250)
   const box = await seat.boundingBox()
   const x = box.x + box.width / 2
   const y = box.y + box.height / 2
@@ -268,12 +275,13 @@ async function publicPlan(width, state) {
     })
   }
   await page.goto(`${origin}/study-rooms/3`)
-  await page.getByText('东区研讨室', { exact: true }).waitFor()
+  await page.getByText('自习室不存在或暂不可预约', { exact: true }).waitFor()
+  assert.equal(await page.locator('.plan-seat').count(), 0)
   await screenshot(page, `after-public-closed-${width}`)
   results.push({
     kind: 'closed-room',
     width,
-    text: (await page.locator('main').innerText()).includes('关闭'),
+    text: 'closed room unavailable to students; no selectable seats',
   })
   await context.close()
 }

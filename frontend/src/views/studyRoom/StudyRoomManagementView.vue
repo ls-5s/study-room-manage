@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import {
-  Clock,
-  Edit,
-  Grid,
-  Plus,
-  RefreshRight,
-  Search,
-  Tickets,
-} from '@element-plus/icons-vue'
+import { Clock, Edit, Grid, Plus, RefreshRight, Search, Tickets } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { onMounted, reactive, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
@@ -274,7 +266,9 @@ onMounted(() => {
           <dl class="room-facts">
             <div>
               <dt>可用座位</dt>
-              <dd>{{ room.bookableSeatCount }}<span>/ {{ room.seatCount }}</span></dd>
+              <dd>
+                {{ room.bookableSeatCount }}<span>/ {{ room.seatCount }}</span>
+              </dd>
             </div>
             <div>
               <dt>开放时段</dt>
@@ -299,9 +293,11 @@ onMounted(() => {
       </article>
 
       <button v-if="!loading" type="button" class="new-room-card" @click="openCreate">
-        <span><el-icon><Plus /></el-icon></span>
+        <span
+          ><el-icon><Plus /></el-icon
+        ></span>
         <strong>新增自习室</strong>
-          <small>创建后直接添加座位和门窗</small>
+        <small>创建后直接添加座位和门窗</small>
       </button>
     </div>
 
@@ -763,11 +759,15 @@ onMounted(() => {
   .filters {
     width: 100%;
     margin-left: 0;
-    grid-template-columns: 1fr 132px 38px;
+    grid-template-columns: minmax(0, 1fr) auto 38px;
   }
 
-  .filters .el-button[type='submit'] {
-    display: none;
+  .filters > .el-input {
+    grid-column: 1 / -1;
+  }
+
+  .filters .el-button + .el-button {
+    margin-left: 0;
   }
 
   .room-grid {
@@ -781,7 +781,7 @@ onMounted(() => {
 
 @media (max-width: 520px) {
   .filters {
-    grid-template-columns: 1fr 38px;
+    grid-template-columns: minmax(0, 1fr) 38px;
   }
 
   .native-filter-select {

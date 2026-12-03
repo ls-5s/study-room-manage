@@ -1,17 +1,15 @@
 import assert from 'node:assert/strict'
 /* global document, sessionStorage, getComputedStyle, window */
-import { fileURLToPath, pathToFileURL, URL } from 'node:url'
+import { fileURLToPath, URL } from 'node:url'
+import { createRequire } from 'node:module'
 import process from 'node:process'
 import console from 'node:console'
 import { mkdir } from 'node:fs/promises'
 import { preview } from 'vite'
 
 // Use an installed Playwright package, including the desktop bundled runtime.
-const { chromium } = await import(
-  process.env.STUDENT_AI_PLAYWRIGHT
-    ? pathToFileURL(process.env.STUDENT_AI_PLAYWRIGHT).href
-    : 'playwright'
-)
+const require = createRequire(import.meta.url)
+const { chromium } = require(process.env.STUDENT_AI_PLAYWRIGHT || 'playwright')
 const root = fileURLToPath(new URL('..', import.meta.url))
 const server = await preview({
   root,
@@ -21,7 +19,9 @@ const browser = await chromium.launch({
   headless: true,
   ...(process.env.STUDENT_AI_BROWSER ? { executablePath: process.env.STUDENT_AI_BROWSER } : {}),
 })
-const output = fileURLToPath(new URL('../../output/playwright/student-ai/', import.meta.url))
+const output =
+  process.env.STUDENT_AI_OUTPUT ||
+  fileURLToPath(new URL('../../output/playwright/student-ai/', import.meta.url))
 await mkdir(output, { recursive: true })
 const origin = 'http://127.0.0.1:43189'
 const profile = {
@@ -61,7 +61,9 @@ const candidate = {
   limitations: ['以实时座位状态为准'],
 }
 const result = {
-  answer: '找到了适合你的座位。<script>不应执行</script>',
+  answer:
+    '找到了适合你的座位。<script>不应执行</script>' +
+    '移动端长消息验收：请核对日期、时段及座位状态，以确认页为准。'.repeat(80),
   generatedAt: stamp,
   context: { query: options[0].query, pendingChoices: options },
   facts: {},
@@ -269,10 +271,17 @@ try {
   for (const size of [
     { width: 1440, height: 900 },
     { width: 768, height: 900 },
+    { width: 430, height: 844 },
     { width: 390, height: 568 },
+    { width: 375, height: 740 },
+    { width: 844, height: 390 },
     { width: 320, height: 568 },
   ]) {
     await page.setViewportSize(size)
+    await page.locator('.conversation-scroll').evaluate((element) => {
+      element.scrollTop = 0
+    })
+    await page.waitForTimeout(100)
     const layout = await page.evaluate(() => {
       const bounds = (selector) => {
         const rect = document.querySelector(selector).getBoundingClientRect()
@@ -336,7 +345,7 @@ try {
     '/reservations/reservation1',
   )
 
-  for (const width of [1440, 768, 390, 320]) {
+  for (const width of [1440, 768, 430, 390, 375, 320]) {
     await page.setViewportSize({ width, height: 900 })
     await page.screenshot({ path: `${output}/${width}.png`, fullPage: true })
     const dimensions = await page.evaluate(() => ({

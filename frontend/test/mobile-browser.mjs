@@ -24,6 +24,8 @@ const accounts = JSON.parse(
 const engine = process.env.MOBILE_QA_ENGINE || 'chromium'
 const widths = (process.env.MOBILE_QA_WIDTHS || '320,375,390,430,768,1440').split(',').map(Number)
 const themes = (process.env.MOBILE_QA_THEMES || 'light,dark').split(',')
+const routeFilter = process.env.MOBILE_QA_ROUTE_FILTER || ''
+const reportKey = (process.env.MOBILE_QA_REPORT_KEY || '').replace(/[^\w-]/g, '')
 const results = []
 const exceptions = []
 let executionError
@@ -207,6 +209,8 @@ async function makeContext(role, width, height, theme) {
 
 try {
   for (const role of process.env.MOBILE_QA_SKIP_MATRIX ? [] : Object.keys(routes)) {
+    const selectedRoutes = routes[role].filter((route) => route.startsWith(routeFilter))
+    if (!selectedRoutes.length) continue
     for (const width of widths) {
       for (const theme of themes) {
         const context = await makeContext(role, width, width === 1440 ? 900 : 844, theme)
@@ -214,7 +218,7 @@ try {
         page.on('pageerror', (error) =>
           exceptions.push({ role, width, theme, message: error.message }),
         )
-        for (const route of routes[role]) {
+        for (const route of selectedRoutes) {
           await page.goto(origin + route)
           await settled(page)
           assert.equal(
@@ -383,7 +387,8 @@ try {
   await browser.close()
   const failures = results.filter((result) => !result.passed)
   await writeFile(
-    output + `${engine}-results.json`,
+    output +
+      `${engine}${routeFilter ? '-targeted' : ''}${reportKey ? '-' + reportKey : ''}-results.json`,
     JSON.stringify(
       {
         at: new Date().toISOString(),
@@ -391,6 +396,7 @@ try {
         origin,
         widths,
         themes,
+        routeFilter,
         mode: 'real local API; fixture-labelled states are intercepted; no business writes',
         total: results.length,
         passed: results.length - failures.length,
