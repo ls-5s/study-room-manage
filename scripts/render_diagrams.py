@@ -270,11 +270,12 @@ def draw_usecase_include(spec, out):
 def draw_attr(spec, out):
     attrs = spec["attrs"]
     n = len(attrs)
-    w, h = 1400, 1020
+    # 参考稿中的实体属性图采用横向画幅，降低单张图高度并保证字段文字清晰。
+    w, h = 1800, 960
     img, d = new_canvas(w, h)
 
-    cx, cy = w / 2, h / 2 + 26
-    rx, ry = 480, 360
+    cx, cy = w / 2, h / 2 + 10
+    rx, ry = 650, 300
     box(d, cx, cy, 210, 96, spec["entity"], size=24, bold=True, fill=HEAD_FILL)
 
     for i, a in enumerate(attrs):

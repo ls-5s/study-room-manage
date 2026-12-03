@@ -313,7 +313,7 @@ def add_code(doc, lines):
         set_font(run, "Times New Roman", 10.5)
         run.font.italic = True
 
-def add_image(doc, path, width_cm=13.6):
+def add_image(doc, path, width_cm=15.5):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.first_line_indent = Pt(0)
@@ -327,11 +327,10 @@ def add_image(doc, path, width_cm=13.6):
     target = width_cm
     path_norm = path.replace("\\", "/")
     if w and h and re.search(r"fig4-(?:[4-9]|1[0-9]|2[0-4])\.png$", path_norm):
-        # 参考稿的实体属性图高度约 8.4 cm；限制宽高使一页可容纳多张图。
-        target = min(8.4, 8.4 * w / h)
-    elif w and h and (h / w) * target > 14.0:
-        # 截图和示意图按 13.6 cm 宽度排版，过高图片限制在 14 cm。
-        target = 14.0 * w / h
+        # 参考稿的实体属性图宽度为 15.5 cm，横向画幅高度约 8-10 cm。
+        target = min(width_cm, 10.0 * w / h)
+    elif w and h and (h / w) * target > 18.3:
+        target = 18.3 * w / h
     run = p.add_run()
     run.add_picture(path, width=Cm(target))
 
