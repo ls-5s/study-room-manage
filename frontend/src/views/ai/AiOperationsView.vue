@@ -266,9 +266,9 @@ onBeforeUnmount(() => {
         </div>
         <div class="service-actions">
           <span class="service-status" role="status"
-            ><span class="status-dot" :class="{ ready: enabled }" />{{
+            ><span class="status-dot" :class="{ ready: enabled }" /><span class="service-model" :title="status?.model">{{
               statusLoading ? '检查服务中' : enabled ? status?.model || 'AI 已就绪' : 'AI 未启用'
-            }}</span
+            }}</span></span
           >
           <el-button
             :icon="RefreshRight"
@@ -496,6 +496,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .ai-page {
   display: grid;
+  min-width: 0;
   grid-template-columns: 244px minmax(0, 1fr);
   height: 100%;
   min-height: 0;
@@ -522,6 +523,7 @@ onBeforeUnmount(() => {
 }
 .ai-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   min-width: 0;
   min-height: 0;
@@ -550,16 +552,26 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.conversation-title {
+  flex: 1;
+}
 .service-actions {
-  flex-shrink: 0;
+  flex-shrink: 1;
   gap: 4px;
 }
 .service-status {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 7px;
   color: var(--text-muted);
   font-size: 12px;
+}
+.service-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .status-dot {
   display: inline-block;

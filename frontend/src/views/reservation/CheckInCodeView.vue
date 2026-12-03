@@ -318,7 +318,17 @@ onBeforeUnmount(() => {
   }
 
   .code-body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qr-card img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .meta-row,
+  .payload-box header {
+    flex-wrap: wrap;
   }
 }
 </style>

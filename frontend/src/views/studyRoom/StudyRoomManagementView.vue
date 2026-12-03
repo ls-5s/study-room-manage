@@ -461,6 +461,7 @@ onMounted(() => {
 .room-card {
   display: grid;
   min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 14px;

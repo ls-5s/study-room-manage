@@ -60,6 +60,8 @@ function submit() {
 <style scoped>
 .composer {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 16px 18px 12px;
   border: 1px solid var(--border-strong);
@@ -84,12 +86,17 @@ function submit() {
 }
 .send-actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 12px;
 }
 .composer-mode {
+  min-width: 0;
+  overflow: hidden;
   color: var(--text-secondary);
   font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .mode-divider {
   margin: 0 8px;
