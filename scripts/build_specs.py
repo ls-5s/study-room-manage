@@ -48,23 +48,6 @@ uc("fig3-13.png", "管理员反馈处理用例", "管理员", "反馈处理",
 uc("fig3-14.png", "管理员统计与系统设置用例", "管理员", "统计与系统设置",
    ["查看仪表盘", "查看趋势报表", "导出 CSV", "调整系统参数", "查看任务状态"])
 
-specs.append({
-    "file": "fig3-15.png", "kind": "state", "title": "预约状态流转",
-    "start": (90, 360),
-    "nodes": [
-        {"id": "pending", "label": "待签到", "x": 330, "y": 360, "w": 210, "h": 92},
-        {"id": "checked", "label": "已签到", "x": 780, "y": 200, "w": 210, "h": 92},
-        {"id": "completed", "label": "已完成", "x": 1140, "y": 200, "w": 210, "h": 92},
-        {"id": "cancelled", "label": "已取消", "x": 330, "y": 620, "w": 210, "h": 92},
-        {"id": "noshow", "label": "已失约", "x": 780, "y": 620, "w": 210, "h": 92},
-    ],
-    "edges": [
-        {"from": "pending", "to": "checked", "label": "窗口内签到", "lpos": (10, -26)},
-        {"from": "pending", "to": "cancelled", "label": "学生或管理员取消", "lpos": (-96, -10)},
-        {"from": "pending", "to": "noshow", "label": "超窗未签到", "lpos": (0, -26)},
-        {"from": "checked", "to": "completed", "label": "到达结束时间", "lpos": (0, -24)},
-    ],
-})
 
 specs.append({
     "file": "fig4-1.png", "kind": "structure", "title": "系统功能结构",
