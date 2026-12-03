@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { ElMessageBox } from 'element-plus'
 import AuthLayout from '../layouts/AuthLayout.vue'
 import DefaultLayout from '../layouts/DefaultLayout.vue'
 import { authRoutes } from './modules/auth.routes'
@@ -12,6 +13,7 @@ import { violationRoutes } from './modules/violation.routes'
 import { systemRoutes } from './modules/system.routes'
 import { designSystemRoutes } from './modules/design-system.routes'
 import { studentAiRoutes } from './modules/student-ai.routes'
+import { installRouteLoadRecovery } from './route-load-recovery'
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -65,6 +67,26 @@ const router = createRouter({
 })
 
 installAuthGuards(router)
+installRouteLoadRecovery(router, {
+  confirm: async () => {
+    try {
+      await ElMessageBox.confirm(
+        '页面资源加载失败。重新加载后将继续打开刚才的页面，所选日期和座位会保留。',
+        '页面未能打开',
+        {
+          type: 'warning',
+          confirmButtonText: '重新加载',
+          cancelButtonText: '留在当前页',
+          closeOnClickModal: false,
+        },
+      )
+      return true
+    } catch {
+      return false
+    }
+  },
+  reload: (href) => window.location.assign(href),
+})
 
 router.afterEach((to) => {
   document.title = to.meta.title ? `${to.meta.title} · 校园自习室` : '校园自习室'

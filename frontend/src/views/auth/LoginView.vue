@@ -11,7 +11,8 @@ import { RequestError } from '../../utils/request'
 const auth = useAuthStore()
 const route = useRoute()
 const registerLink = computed(() => ({
-  path: '/register', query: { redirect: safeRedirectPath(route.query.redirect) ?? undefined },
+  path: '/register',
+  query: { redirect: safeRedirectPath(route.query.redirect) ?? undefined },
 }))
 const router = useRouter()
 const formRef = useTemplateRef<FormInstance>('formRef')
@@ -51,7 +52,9 @@ async function submit() {
     await auth.login(form)
     ElMessage.success('登录成功')
     const redirect = safeRedirectPath(route.query.redirect)
-    await router.replace(redirect ?? auth.homePath)
+    await router.replace(redirect ?? auth.homePath).catch(() => {
+      serverError.value = '登录已成功，但目标页面未能打开。请刷新后重试。'
+    })
   } catch (error) {
     if (error instanceof RequestError) {
       Object.assign(fieldErrors, error.fields)

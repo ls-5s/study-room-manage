@@ -54,7 +54,7 @@ export const reservationRoutes: RouteRecordRaw[] = [
     component: () => import('../../views/reservation/CheckInCodeView.vue'),
     meta: {
       title: '签到码展示',
-      description: '为管理员展示当前自习室短时有效的签到二维码和核验码。',
+      description: '展示自习室长期有效的签到二维码，学生仍需在预约签到窗口内完成签到。',
       access: 'admin',
       requiresAuth: true,
       requiresAdmin: true,

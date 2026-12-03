@@ -18,7 +18,8 @@ interface RegisterForm {
 const router = useRouter()
 const route = useRoute()
 const loginLink = computed(() => ({
-  path: '/login', query: { redirect: safeRedirectPath(route.query.redirect) ?? undefined },
+  path: '/login',
+  query: { redirect: safeRedirectPath(route.query.redirect) ?? undefined },
 }))
 const formRef = useTemplateRef<FormInstance>('formRef')
 const pending = shallowRef(false)
@@ -95,10 +96,14 @@ async function submit() {
       password: form.password,
     })
     ElMessage.success('注册成功，请登录')
-    await router.replace({
-      name: 'login',
-      query: { ...loginLink.value.query, registered: '1', username: form.username },
-    })
+    await router
+      .replace({
+        name: 'login',
+        query: { ...loginLink.value.query, registered: '1', username: form.username },
+      })
+      .catch(() => {
+        serverError.value = '账号已创建，但登录页未能打开。请点击下方“返回登录”。'
+      })
   } catch (error) {
     if (error instanceof RequestError) {
       Object.assign(fieldErrors, error.fields)

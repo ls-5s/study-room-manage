@@ -159,6 +159,8 @@ test('历史冻结任务在 01:10 后进入执行窗口', () => {
 
 test('缺失和待结算日期不会阻断默认报表，也不会被当作零值或混入分组汇总', async () => {
   const repository = {
+    ensureCapacity: async () => {},
+    refreshUsage: async () => {},
     listRuns: async () => [
       { stat_date: '2026-11-09', finalized_at: now },
       { stat_date: '2026-11-10', finalized_at: null },
@@ -193,6 +195,51 @@ test('缺失和待结算日期不会阻断默认报表，也不会被当作零�
   assert.match(emptyCsv, /无可用统计数据/);
   assert.match(emptyCsv, /2026-11-08/);
   await assert.rejects(service.overview('2026-11-08'), /快照尚未完成/);
+});
+
+test('当天报表与仪表盘读取前更新使用数据，不等待定时任务', async () => {
+  for (const view of ['overview', 'trend'] as const) {
+    let checkedIn = 1;
+    let capacityReady = false;
+    const repository = {
+      ensureCapacity: async (date: string) => {
+        assert.equal(date, '2026-11-11');
+        capacityReady = true;
+      },
+      refreshUsage: async () => {
+        assert.ok(capacityReady);
+        checkedIn = 2;
+      },
+      findRun: async () => ({ stat_date: '2026-11-11', finalized_at: null }),
+      listRuns: async () => [{ stat_date: '2026-11-11', finalized_at: null }],
+      listMetrics: async () => [metric({ checked_in_count: checkedIn })],
+    } as unknown as StatisticsRepository;
+    const service = new StatisticsService(repository, () => now);
+    if (view === 'overview') {
+      assert.equal((await service.overview('2026-11-11')).cards.checkedInCount, 2);
+    } else {
+      assert.equal(
+        (await service.trend('2026-11-10', '2026-11-11', 'day')).items[0]?.checkedInCount,
+        2,
+      );
+    }
+  }
+});
+
+test('查询历史报表不重写已冻结的使用数据', async () => {
+  const repository = {
+    ensureCapacity: async () => assert.fail('历史容量不能重写'),
+    refreshUsage: async () => assert.fail('历史使用数据不能重写'),
+    findRun: async () => ({ stat_date: '2026-11-10', finalized_at: now }),
+    listRuns: async () => [{ stat_date: '2026-11-10', finalized_at: now }],
+    listMetrics: async () => [metric({ stat_date: '2026-11-10' })],
+  } as unknown as StatisticsRepository;
+  const service = new StatisticsService(repository, () => now);
+  assert.equal((await service.overview('2026-11-10')).cards.checkedInCount, 8);
+  assert.equal(
+    (await service.trend('2026-11-10', '2026-11-10', 'day')).items[0]?.checkedInCount,
+    8,
+  );
 });
 
 test('停机后补结算所有已有快照；一日待结算不阻止其他日期，且不吞掉失败', async () => {

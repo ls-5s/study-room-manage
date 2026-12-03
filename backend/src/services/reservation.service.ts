@@ -320,7 +320,7 @@ export class ReservationService {
           transaction,
         );
         if (sameDayCount >= dailyLimit) {
-          throw conflict(`今日有效预约已达到上限（${dailyLimit} 条）`);
+          throw conflict(`所选日期有效预约已达到上限（${dailyLimit} 条）`);
         }
 
         const room = await this.models.StudyRoom.findByPk(input.roomId, {

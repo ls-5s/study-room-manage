@@ -345,12 +345,13 @@ export class StatisticsService {
   }
 
   async overview(date: string): Promise<StatisticsOverview> {
+    const today = toBusinessDate(this.now());
+    if (date === today) await this.refreshCurrentDay(today);
     await this.assertRangeReady(date, date);
     const run = await this.repository.findRun(date);
     if (!run) throw snapshotConflict(date);
     const metrics = await this.repository.listMetrics(date, date);
     const totals = aggregateStatistics(metrics);
-    const today = toBusinessDate(this.now());
     return {
       date,
       timezone: STATISTICS_TIMEZONE,
@@ -380,6 +381,8 @@ export class StatisticsService {
     groupBy: StatisticsGroupBy,
     roomId?: string,
   ): Promise<StatisticsTrend> {
+    const today = toBusinessDate(this.now());
+    if (dateFrom <= today && dateTo >= today) await this.refreshCurrentDay(today);
     const coverage = await this.coverage(dateFrom, dateTo);
     const available = new Set(coverage.availableDates);
     const metrics = await this.repository.listMetrics(dateFrom, dateTo, roomId);
