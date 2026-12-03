@@ -11,7 +11,6 @@ import sys
 
 BASE = Path(__file__).resolve().parent
 ROOT = BASE.parents[1]
-RETIRED_FIGURES = {f"fig4-{number}.png" for number in range(14, 19)}
 spec = importlib.util.spec_from_file_location("thesis_renderer", ROOT / "scripts/render_diagrams.py")
 renderer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(renderer)
@@ -190,19 +189,130 @@ def er_overview(item, target):
     image.save(target)
 
 
+def er_reference(item, target):
+    """Render the full Chen ER diagram with entity attributes and relationship diamonds."""
+    layout_path = BASE / item["layout_file"]
+    layout = json.loads(layout_path.read_text(encoding="utf-8"))
+    image, draw = renderer.new_canvas(*layout["canvas"])
+
+    relation_line = (46, 46, 46)
+    ew, eh = layout["entity_size"]
+    dw, dh = layout["relation_size"]
+    aw, ah = layout.get("attribute_size", [164, 58])
+    positions = {node["id"]: node for node in layout["entities"]}
+
+    def entity_edge(node, tx, ty):
+        return renderer.box_edge(node["x"], node["y"], ew, eh, tx, ty)
+
+    def attribute_positions(node):
+        attrs = node.get("attrs", [])
+        if not attrs:
+            return []
+        if attrs and isinstance(attrs[0], (list, tuple)):
+            return [(entry[0], entry[1], entry[2]) for entry in attrs]
+        radius_x, radius_y = node.get("attr_radius", [198, 154])
+        start = math.radians(node.get("attr_start", -90))
+        return [
+            (
+                name,
+                node["x"] + radius_x * math.cos(start + 2 * math.pi * index / len(attrs)),
+                node["y"] + radius_y * math.sin(start + 2 * math.pi * index / len(attrs)),
+            )
+            for index, name in enumerate(attrs)
+        ]
+
+    def cardinality(point, toward, text):
+        if not text:
+            return
+        x, y = point
+        tx, ty = toward
+        dx, dy = tx - x, ty - y
+        norm = math.hypot(dx, dy) or 1
+        px = x + dx / norm * 28 - dy / norm * 16
+        py = y + dy / norm * 28 + dx / norm * 16
+        card_font = renderer.font(20, True)
+        tw, th = renderer.text_size(draw, text, card_font)
+        draw.rounded_rectangle(
+            (px - tw / 2 - 5, py - th / 2 - 2,
+             px + tw / 2 + 5, py + th / 2 + 3),
+            radius=3,
+            fill=(255, 255, 255),
+            outline=None,
+        )
+        renderer.text_center(draw, px, py, text, card_font)
+
+    # Put relationship geometry behind entities and attributes, as in the supplied reference.
+    for relation in layout["relations"]:
+        source = positions[relation["from"]]
+        destination = positions[relation["to"]]
+        rx, ry = relation["x"], relation["y"]
+
+        source_point = entity_edge(source, *relation.get("source_via", [[rx, ry]])[0])
+        start = source_point
+        for waypoint in relation.get("source_via", []):
+            draw.line((start[0], start[1], waypoint[0], waypoint[1]), fill=relation_line, width=2)
+            start = tuple(waypoint)
+        source_diamond = renderer.diamond_edge(rx, ry, dw, dh, *start)
+        draw.line((*start, *source_diamond), fill=relation_line, width=2)
+
+        target_point = entity_edge(destination, *relation.get("target_via", [[rx, ry]])[-1])
+        diamond_target = renderer.diamond_edge(rx, ry, dw, dh, *target_point)
+        draw.line((*diamond_target, *target_point), fill=relation_line, width=2)
+        previous = target_point
+        for waypoint in reversed(relation.get("target_via", [])):
+            draw.line((previous[0], previous[1], waypoint[0], waypoint[1]), fill=relation_line, width=2)
+            previous = tuple(waypoint)
+
+        renderer.diamond(draw, rx, ry, dw, dh, relation["label"], size=20)
+        cardinality(source_point, (rx, ry), relation.get("c1", ""))
+        cardinality(target_point, (rx, ry), relation.get("c2", ""))
+
+    # Attributes are opaque so incidental crossings do not show through their labels.
+    for node in layout["entities"]:
+        for name, ax, ay in attribute_positions(node):
+            sx, sy = entity_edge(node, ax, ay)
+            draw.line((sx, sy, ax, ay), fill=relation_line, width=2)
+            is_key = name.endswith("*")
+            label = name.rstrip("*")
+            renderer.ellipse(draw, ax, ay, aw, ah, label, size=20)
+            if is_key:
+                key_font = renderer.font(20)
+                tw = renderer.text_size(draw, label, key_font)[0]
+                underline_y = ay + 13
+                draw.line((ax - tw / 2, underline_y, ax + tw / 2, underline_y),
+                          fill=relation_line, width=2)
+
+    for node in layout["entities"]:
+        renderer.box(
+            draw,
+            node["x"],
+            node["y"],
+            ew,
+            eh,
+            node["label"],
+            size=25,
+            bold=True,
+            radius=3,
+        )
+
+    image.save(str(target))
+
+
 def main():
     selected = set(sys.argv[1:])
     output = BASE / "png"
     output.mkdir(exist_ok=True)
     specs = json.loads((BASE / "specs.json").read_text(encoding="utf-8"))
     for item in specs:
-        if item["file"] in RETIRED_FIGURES:
+        if item.get("skip_render"):
             continue
         if selected and item["file"] not in selected:
             continue
         target = output / item["file"]
         kind = item["kind"]
-        if item.get("layout_file"):
+        if item.get("layout_file") and item.get("render_mode") == "chen":
+            er_reference(item, target)
+        elif item.get("layout_file"):
             er_overview(item, target)
         elif kind == "function_tree":
             from render_function_tree import render
