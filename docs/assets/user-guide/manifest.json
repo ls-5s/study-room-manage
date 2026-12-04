@@ -1,0 +1,1031 @@
+{
+  "updatedOn": "2026-12-02",
+  "total": 85,
+  "currentCaptures": 30,
+  "historicalRetained": 55,
+  "room": "200席综合阅览室与500席综合阅览中心（各图分别注明）",
+  "images": [
+    {
+      "number": 1,
+      "file": "01-public-home.png",
+      "width": 1600,
+      "height": 2131,
+      "sha256": "675e4724e067f63f64ad1e31c30aa2f1858b56bdd94d2b5f365d00d9c8122cd2",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:18.235202+08:00",
+      "route": "/home",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "当前页面，未提交业务修改"
+    },
+    {
+      "number": 2,
+      "file": "02-dark-theme.png",
+      "width": 1600,
+      "height": 2131,
+      "sha256": "9d624b75d0266cfbbb6f53e52d881f4faf359bf0c89d4ca821d56bad1d0296b5",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:18.886666+08:00",
+      "route": "/home",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "当前页面，未提交业务修改"
+    },
+    {
+      "number": 3,
+      "file": "03-mobile-menu.png",
+      "width": 390,
+      "height": 844,
+      "sha256": "98b5fcea362e6f79f223988d4cb941ba96df094370dba5262cd4f9af61b58ce9",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:19.417026+08:00",
+      "route": "/home",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "note": "当前页面，未提交业务修改"
+    },
+    {
+      "number": 4,
+      "file": "04-login.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "4a87652c5d4bc274d288162c5499a8dc7f82e08182816ac4546c8ff12c1164bf",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 5,
+      "file": "05-register.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "8e66ca10fb17185e7f0cd04d035dd407d98d4c688a20b084cb44d8b6e361b30e",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 6,
+      "file": "06-not-found.png",
+      "width": 1443,
+      "height": 1000,
+      "sha256": "13b6d0e172d8dcdec56a4ed17104e832d60fefef50ee0fb38eb718985b30ee69",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 7,
+      "file": "07-profile.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "d184d1039b9496e3544febffd079eed7c08f0707f381187c8d7ec34c84900605",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 8,
+      "file": "08-password.png",
+      "width": 1440,
+      "height": 1001,
+      "sha256": "0fc34d2ccb8c5e8ae274e7af547afc7f9d2bbe05be844903e9025f35ae94fec6",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 9,
+      "file": "09-seat-select.png",
+      "width": 1600,
+      "height": 1642,
+      "sha256": "cc7b121f0cd363297388506c2512a43ca7f889ae1cfe4f77a515708779e3345c",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:12:51.355362+08:00",
+      "route": "/study-rooms/239",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "200席综合阅览室，选择2026-12-03上午；仅选座，未创建预约"
+    },
+    {
+      "number": 10,
+      "file": "10-confirm.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "c606fc38ec74dc5e2baa2cd8c65db9619fe8737bcdbd427196f7f6f5befcdf02",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 11,
+      "file": "11-created.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "63c15fe0a6135df90f5791e099ce163a5c90867e36097b0bb81ab71d1529dd39",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 12,
+      "file": "12-my-reservations.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "6d857c40d301029ff1ceebe4935b27248868c0791300e3b3e9846d76f80f8f8e",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 13,
+      "file": "13-cancel-dialog.png",
+      "width": 487,
+      "height": 244,
+      "sha256": "8d0061886600c6bd4a98ded0e81f2001ade81eaa104758596b64382791dc2cc0",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 14,
+      "file": "14-cancelled.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "431c1ccedaab99b3fa8c97e72bf3ad9fc8f8639794e3872e62a2daf280391913",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 15,
+      "file": "15-my-violations.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "2e4b3403cd1b79bf87ee83acd4162b0be0e68b997a84964eb4616ef3df4d010a",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 16,
+      "file": "16-feedback-form.png",
+      "width": 1440,
+      "height": 1228,
+      "sha256": "baa00bc43ff2c6038408ae1bf3b9a1419ef952245bccd557e5c8f16929e20fba",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 17,
+      "file": "17-feedback-submitted.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "1b4b0e9c2838eeab6395f35f6e12fe4ad4ee32ff180b96d82f6e55e86b41a369",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 18,
+      "file": "18-feedback-list.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "d317bdb96da903ee56e6c681a75e51217b1aa3a807fa3c6024cf3d9b7b597ca4",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 19,
+      "file": "19-feedback-pending.png",
+      "width": 1443,
+      "height": 1003,
+      "sha256": "50f6674e7b433febdecff3e1dff717a52713de0ba825b3cd6ed1eb6c946fc7fd",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 20,
+      "file": "20-dashboard.png",
+      "width": 1440,
+      "height": 2055,
+      "sha256": "564c3f479d7a2da0dd95f1ad4ff21a10d4c8cb404142604c1b6d464c469b79c1",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 21,
+      "file": "21-users.png",
+      "width": 1440,
+      "height": 1686,
+      "sha256": "c82e77216909034409d578a3f378e5d152f4ce97599011915d2c5ae9f53bcc07",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 22,
+      "file": "22-create-admin.png",
+      "width": 687,
+      "height": 498,
+      "sha256": "287de8d1ade1e1c046ab627bed01b8fd0a5f8f6a582c20fab4f5e69849a2d737",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 23,
+      "file": "23-user-detail.png",
+      "width": 1443,
+      "height": 1686,
+      "sha256": "57f1d3743b9382c8acec6936997815b77f4680eedf01be6d1d8e83df71788fbc",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 24,
+      "file": "24-room-list.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "3f957cb6df662455ba7afd08f42dc6d0bd51b7fa3e1f1b48a528e63209c7ccf3",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:23.060226+08:00",
+      "route": "/admin/study-rooms",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "当前页面，未提交业务修改"
+    },
+    {
+      "number": 25,
+      "file": "25-room-create.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "ef9a1701156dcce3c8f328819bbc549239702c10362662b544ef920a471550bb",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:23.494947+08:00",
+      "route": "/admin/study-rooms",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "当前页面，未提交业务修改"
+    },
+    {
+      "number": 26,
+      "file": "26-room-edit.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "34f53e8264dd06c2819390838c607ab48fbd0a5729c5ae249c7496636abb80d2",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:24.346318+08:00",
+      "route": "/admin/study-rooms",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "当前页面，未提交业务修改"
+    },
+    {
+      "number": 27,
+      "file": "27-time-slots.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "03aed19c772586de8d9d4bba2c0a64ab2fe0be877d21f5aacd7b974bb4004867",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:25.212801+08:00",
+      "route": "/admin/study-rooms",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "当前页面，未提交业务修改"
+    },
+    {
+      "number": 28,
+      "file": "28-slot-editor.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "6e308a368a738cb06b73948da5b11a91388429777bce6252b897d92560161418",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:25.690261+08:00",
+      "route": "/admin/study-rooms",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "当前页面，未提交业务修改"
+    },
+    {
+      "number": 29,
+      "file": "29-seat-admin.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "e62e79e9f61dfae82cebdbedc45c86d69a894f00d7293100d001e96b9ba73026",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:27.216959+08:00",
+      "route": "/admin/study-rooms/239/layout",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "200席综合阅览室当前布局；仅打开，未修改或保存"
+    },
+    {
+      "number": 30,
+      "file": "30-seat-batch.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "2c0b44f12a0c7d819cc0cec65ab39430692963e28c0d5249baeb1fc789c08dce",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:27.716783+08:00",
+      "route": "/admin/study-rooms/239/layout",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "当前页面，未提交业务修改"
+    },
+    {
+      "number": 31,
+      "file": "31-seat-edit.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "35b1a3a1c3352dc8130a05e8d7bd71cdb95abdbeffa4fe2ebaacb03d04730dc5",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:28.595091+08:00",
+      "route": "/admin/study-rooms/239/layout",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "当前页面，未提交业务修改"
+    },
+    {
+      "number": 32,
+      "file": "32-admin-reservations.png",
+      "width": 1440,
+      "height": 1336,
+      "sha256": "66dfea53fcad4ea20699849f2f94257018ec9c39f730de2697671882553e9f88",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 33,
+      "file": "33-check-in-code.png",
+      "width": 1440,
+      "height": 1019,
+      "sha256": "60003a14cb607e787b303f2f72327c080f03e43ee4ef6abde49eacefdb63526b",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 34,
+      "file": "34-admin-violations.png",
+      "width": 1440,
+      "height": 1244,
+      "sha256": "7d9125f2a387ad703c2fee08e1d854e328bcbd9f30a9adbde4c2591ba4cd754e",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 35,
+      "file": "35-admin-feedback.png",
+      "width": 1440,
+      "height": 1706,
+      "sha256": "3217ed9126cf048bde34f79270a982f97dd5228eb58f2a85820c0f8c94fd0b87",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 36,
+      "file": "36-feedback-detail.png",
+      "width": 1443,
+      "height": 1706,
+      "sha256": "76f949c2b3157738f66ebf490dd7d502142463299cc0d88372b1a7a7c25fab85",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 37,
+      "file": "37-reports.png",
+      "width": 1440,
+      "height": 1573,
+      "sha256": "613b7a474066ef102bc8eb1d7447cd6167d8ae3ed1d36ed9c7296233e5d2411e",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 38,
+      "file": "38-system-status.png",
+      "width": 1440,
+      "height": 1567,
+      "sha256": "355bb981fa4d76a2a2da1feeb50372eaba1c690417cfac3331ed8308a32b6496",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 39,
+      "file": "39-system-settings.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "d6620e845f4859432cacb04ece17819374f2098e38f99d10a85deb54f4526c84",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 40,
+      "file": "40-design-system.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "a47b4503fcdd6b4f7eadf5731ac854e97e6696647024271104c989a85875f63f",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 41,
+      "file": "41-forbidden.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "ce223edcbe9b2c817b79930b7c7641adcd8ceff7ba9b2dcdbf9b025071666508",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 42,
+      "file": "42-feedback-actions.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "747df60fc4a357bef6cde2b43dbedf433e59c9cd3a54af8f7696ab05f494a1d2",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 43,
+      "file": "43-feedback-processing.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "81510d993aea3adc15f496790156083b76b731bd8651ee33291944171725af07",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 44,
+      "file": "44-feedback-resolve.png",
+      "width": 587,
+      "height": 377,
+      "sha256": "f07c5e40770bc7fa0476145c68737a770b5ee3b68eb266657c9c4333bcb307fd",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 45,
+      "file": "45-feedback-resolved.png",
+      "width": 1443,
+      "height": 1003,
+      "sha256": "ec2fe85a8712f328e150f75966edd17f94741521a5df973b1a1f080ef1e4522a",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 46,
+      "file": "46-feedback-reject.png",
+      "width": 587,
+      "height": 377,
+      "sha256": "e61a33a0c1f6368377aae64e6ab600929edb8b43b4d70ad3d173dd3ef46b2943",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 47,
+      "file": "47-feedback-rejected.png",
+      "width": 1443,
+      "height": 1003,
+      "sha256": "5be470ccbe900bbe0ad1f90e95d7e8302c9b1216088765c5534e9d831905628d",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 48,
+      "file": "48-user-disable.png",
+      "width": 547,
+      "height": 499,
+      "sha256": "ea9a95a34a3de71346ba355b925edc64d9a5a813b303247c07420639c8d68a10",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 49,
+      "file": "49-user-disabled.png",
+      "width": 1440,
+      "height": 1036,
+      "sha256": "a014767183ede1e96a7bd78028ee44ba1b18532152b3dbb1e55219600ee554d4",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 50,
+      "file": "50-user-restore.png",
+      "width": 547,
+      "height": 475,
+      "sha256": "1b773634c3cad03b13a84d5a78a81c41d64c60324c114b536b8b7d7814200a3c",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 51,
+      "file": "51-user-audit.png",
+      "width": 1443,
+      "height": 1039,
+      "sha256": "459b68b986dc3f159393ee1cf814aaf0a6a71e3ed9d7f83f2fffef07962935e8",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 52,
+      "file": "52-manual-checkin.png",
+      "width": 487,
+      "height": 244,
+      "sha256": "1871c2a952a842a89e84fbfaed8880795f6659bc87628f87fcceb2ae36e12ece",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 53,
+      "file": "53-admin-cancel.png",
+      "width": 487,
+      "height": 265,
+      "sha256": "244450f38661e4ffeb0868bc12a1db8ecda3ab879af31cf61e162dc2aaebe634",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 54,
+      "file": "54-admin-cancelled.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "148069a84db13c8f915c9a0763e431d9106ef8995d778d5638b77d06eb89e67d",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 55,
+      "file": "55-ordinary-readonly.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "b8eed7b3f0920f7911a498b72d84a0d2674c18893c82bde74dfd9398ddd690b5",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 56,
+      "file": "56-ordinary-users.png",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "415357b006d61c56ebf29518295cd82219081cff4472e1bc3aae7ebfa67d6890",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 57,
+      "file": "57-student-feedback-resolved.png",
+      "width": 1443,
+      "height": 1003,
+      "sha256": "51096d915c01d54a03f97ec344260c7f31299a86750fefb36ea19ec2c07a222e",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 58,
+      "file": "58-student-feedback-rejected.png",
+      "width": 1443,
+      "height": 1003,
+      "sha256": "80b854ba3a21a84e18cf2f59a8389fc43e72dd95e6eeebea806454e0d6e4bbfb",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 59,
+      "file": "59-checkin-result-history.png",
+      "width": 753,
+      "height": 923,
+      "sha256": "7f092bdaf7ab48b2422d35b35791cc98d87f00aa89929fbc622a532ca4041d3f",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 60,
+      "file": "60-scanner-history.png",
+      "width": 1280,
+      "height": 776,
+      "sha256": "2d2f1ffa042ef592bdd1af04095cee398b07fca3f2fa6b7f65a2af201c9feeb8",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 61,
+      "file": "61-restricted-history.png",
+      "width": 1280,
+      "height": 776,
+      "sha256": "c28664c2d25132813a54db3dfc2bc68208ccae0cc1b73f510e468216e86522f4",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 62,
+      "file": "62-revoke-dialog-history.png",
+      "width": 1280,
+      "height": 776,
+      "sha256": "fd9796df3818d68a577f1330b6541592ffdf8079e9ee47ea1b0caef590ce3f2e",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 63,
+      "file": "63-revoked-history.png",
+      "width": 1280,
+      "height": 776,
+      "sha256": "200dc26fa7c48a028076b21828b5a74e97f5651ba1a305a28a500dcce965a3f8",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 64,
+      "file": "64-revoked-student-history.png",
+      "width": 1280,
+      "height": 776,
+      "sha256": "4e65c27bfc5c054daa0dd6b08d847263fb913bb25184a98ce2eee81059430276",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 65,
+      "file": "65-manual-result-history.png",
+      "width": 753,
+      "height": 923,
+      "sha256": "73e1469f66a1cff0242e6b6e4053edfe0ca891879bd924d85af21c8979d53a36",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 66,
+      "file": "66-admin-reservation-detail.png",
+      "width": 1443,
+      "height": 1003,
+      "sha256": "424a4f18dfe0e0bc8c4575537952ffc5245876aac60646b588227b3470dbca77",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 67,
+      "file": "67-admin-violation-detail.png",
+      "width": 1443,
+      "height": 1244,
+      "sha256": "bb99a5d9de427540c41a5c10eec35c4a7ddbe73ce185be5d8a8a891d1600a4bc",
+      "status": "historical-retained",
+      "capturedAt": null,
+      "note": "2026-11-11/12 historical demonstration; see the manual caption for date and scope."
+    },
+    {
+      "number": 68,
+      "file": "68-seat-fullscreen.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "a2cf71275e17ca2227f68f925cd7592edc20ae2437c93f07833de886fc9c8809",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:33.581737+08:00",
+      "route": "/study-rooms/239",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "当前页面，未提交业务修改"
+    },
+    {
+      "number": 69,
+      "file": "69-seat-zoom.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "9d517d4d232c1db54d774346d104ba6948756068229aa3cb5244bd33ae16a460",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:34.119256+08:00",
+      "route": "/study-rooms/239",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "当前页面，未提交业务修改"
+    },
+    {
+      "number": 70,
+      "file": "70-layout-table-group.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "e982774f5f4146f22c3f6af234076060f349b76273a62e8f1214e0a01623881b",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:29.080047+08:00",
+      "route": "/admin/study-rooms/239/layout",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "当前页面，未提交业务修改"
+    },
+    {
+      "number": 71,
+      "file": "71-admin-ai-workspace.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "c3be0eeea5b090f7075662dd65939d85357657c75357f47fc4111509dc7a9e56",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:00:30.920836+08:00",
+      "route": "/admin/ai-operations",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "当前页面，未提交业务修改"
+    },
+    {
+      "number": 72,
+      "file": "72-admin-ai-result.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "027129a1d9c700ac803248c3c8e2236dc39a38d64256e545879e8a8b0c3eae66",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:01:35.156017+08:00",
+      "route": "/admin/ai-operations",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实本地服务与配置模型返回；仅查询，未创建预约或修改管理资源"
+    },
+    {
+      "number": 73,
+      "file": "73-admin-ai-evidence.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "697df02a9e1b6d8f8005507eb9ba8fa468b45e45d1026de87587998bbecfa2bc",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:03:21.117202+08:00",
+      "route": "/admin/ai-operations",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实提问的失败任务保留了已查询的部分证据；不是完整报告成功样例"
+    },
+    {
+      "number": 74,
+      "file": "74-student-ai-workspace.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "a370d9612c899b47acb49c5915810e47f5191a15f31e570d1349c90b1348d4ec",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:11:48.394376+08:00",
+      "route": "/ai-assistant",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "当前学生助手首页；重新拍摄以匹配新会话和当前导航"
+    },
+    {
+      "number": 75,
+      "file": "75-student-ai-rules.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "4cbae3dfc850642cd4787d3c3ba7645e7d7cf63c06989466c403f02aac775b83",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:11:48.617856+08:00",
+      "route": "/ai-assistant?rules=1",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "无需模型的当前系统规则；数值以拍摄时配置为准"
+    },
+    {
+      "number": 76,
+      "file": "76-student-ai-result.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "bac192dd2a04bef6b1ca066e3502bafc8ab34cb8f0be28d9d7ed407229eb57e7",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:01:44.853445+08:00",
+      "route": "/ai-assistant",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实本地服务与配置模型返回；仅查询，未创建预约或修改管理资源"
+    },
+    {
+      "number": 77,
+      "file": "77-student-ai-followup.png",
+      "width": 1600,
+      "height": 1275,
+      "sha256": "1b14d736f33aebe3d275855d96aff253cce1cda79921c38168436ac33471a996",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:03:29.342344+08:00",
+      "route": "/ai-assistant",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实学生找座后续澄清/查询结果，尚未提交预约；结果以画面状态为准"
+    },
+    {
+      "number": 78,
+      "file": "78-student-ai-candidates.png",
+      "width": 1600,
+      "height": 2254,
+      "sha256": "e100493259dcda35e988f2da24fe5d2914144c7d1ba6b0c952b1c21cae332eb2",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T11:12:53.166281+08:00",
+      "route": "/ai-assistant",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实供应商与本地数据库返回200席阅览室的三个候选；未提交预约"
+    },
+    {
+      "number": 79,
+      "file": "79-grand-library-editor.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "24371e30e313ef789d572d4a38272fb4ee8d5011f1a4608823673e90f14e33a8",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:11:46.175276+08:00",
+      "route": "/admin/study-rooms/240/layout",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实500席房间布局；只读查看，未保存或重置布局"
+    },
+    {
+      "number": 80,
+      "file": "80-grand-library-student.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "c53dc7acfedf7841c31e59f3180586f168c2cc45744fbe45bd9615a8d02241ce",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:18:17.703211+08:00",
+      "route": "/study-rooms/240?date=2026-12-03&slotId=194",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "学生端500席全屏平面图，2026-12-03实际时段；按真实视口取景，未创建预约"
+    },
+    {
+      "number": 81,
+      "file": "81-student-ai-current-result.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "2474447177ea0101cfd50e54666e0668d5744cf410457a5b0cfc7318666b7f1a",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:11:53.352135+08:00",
+      "route": "/ai-assistant",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实模型和数据库查询，保留实际澄清或候选状态"
+    },
+    {
+      "number": 82,
+      "file": "82-student-ai-change-condition.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "d8852b129598bd9e82bec465228578f9cdbb99ab3d6ceb3ea97559379f061941",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:11:57.222468+08:00",
+      "route": "/ai-assistant",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实追问：清除靠窗偏好并保留其余条件；结果以页面为准"
+    },
+    {
+      "number": 83,
+      "file": "83-student-ai-booking-guidance.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "f37bc512ef9c30089250c66655a9541eb6fdac17853a189822fab974a59e1d28",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:12:00.154439+08:00",
+      "route": "/ai-assistant",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实按主题预约指导，明确由学生本人确认提交"
+    },
+    {
+      "number": 84,
+      "file": "84-student-ai-grand-library-candidates.png",
+      "width": 1600,
+      "height": 1100,
+      "sha256": "82afffe17732aa3a62b10cd49ab7016f99c73367b5f60ec5e5bf7e49324d8c18",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:15:30.027955+08:00",
+      "route": "/ai-assistant",
+      "viewport": {
+        "width": 1600,
+        "height": 1100
+      },
+      "note": "真实短关键词查询及实际时段选项；候选不锁座，未创建预约"
+    },
+    {
+      "number": 85,
+      "file": "85-student-ai-return-navigation.png",
+      "width": 1600,
+      "height": 1900,
+      "sha256": "d2161022d2f38b2011c0bbff6cfad1c1d1127026f57e5c23c3eb04d42451766f",
+      "status": "current-capture",
+      "capturedAt": "2026-12-02T15:18:19.128633+08:00",
+      "route": "/study-rooms/240?date=2026-12-03&slotId=194&seatId=22013&from=student-ai",
+      "viewport": {
+        "width": 1600,
+        "height": 1900
+      },
+      "note": "推荐座位详情与返回AI对话入口；大视口完整展示平面图，未提交预约"
+    }
+  ],
+  "rooms": [
+    "图书馆四层 · 200席综合阅览室",
+    "中央图书馆 · 500席综合阅览中心"
+  ],
+  "latestRefresh": {
+    "date": "2026-12-02",
+    "replaced": [
+      74,
+      75
+    ],
+    "added": [
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85
+    ],
+    "sourceCommit": "c13081a",
+    "notes": "真实本地页面及模型/数据库；保留名称未匹配提示；创建并保留学生AI示例会话，未创建预约或修改布局"
+  }
+}
