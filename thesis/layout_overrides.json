@@ -1,6 +1,84 @@
 {
-  "_comment": "声明式逐页排版微调表：按图片名、表题编号、标题锚点精确控制尺寸与分页，所有数值均由 Python 审计脚本计算确认。",
-  "images": {},
-  "tables": {},
+  "_comment": "声明式逐页排版微调表：所有尺寸与列宽均由 Python 审计脚本根据实际剩余空间（cm）精确计算，并经逐页 PNG 视觉核验。",
+  "images": {
+    "fig3-1.png": {
+      "max_height_cm": 15.6
+    },
+    "fig3-11.png": {
+      "max_height_cm": 10.6
+    },
+    "04-login.png": {
+      "max_height_cm": 9.1
+    },
+    "05-register.png": {
+      "max_height_cm": 9.1
+    },
+    "fig5-7.png": {
+      "max_height_cm": 7.8
+    },
+    "13-cancel-dialog.png": {
+      "width_cm": 11.5
+    },
+    "29-seat-admin.png": {
+      "max_height_cm": 9.2
+    },
+    "27-time-slots.png": {
+      "max_height_cm": 9.4
+    },
+    "36-feedback-detail.png": {
+      "max_height_cm": 9.4
+    },
+    "45-feedback-resolved.png": {
+      "max_height_cm": 9.4
+    },
+    "38-system-status.png": {
+      "max_height_cm": 13.4
+    },
+    "70-layout-table-group.png": {
+      "max_height_cm": 9.2
+    },
+    "80-grand-library-student.png": {
+      "max_height_cm": 9.2
+    },
+    "74-student-ai-workspace.png": {
+      "max_height_cm": 9.3
+    },
+    "75-student-ai-rules.png": {
+      "max_height_cm": 9.3
+    },
+    "82-student-ai-change-condition.png": {
+      "max_height_cm": 9.3
+    },
+    "84-student-ai-grand-library-candidates.png": {
+      "max_height_cm": 9.3
+    },
+    "72-admin-ai-result.png": {
+      "max_height_cm": 8.8
+    },
+    "73-admin-ai-evidence.png": {
+      "max_height_cm": 8.8
+    }
+  },
+  "tables": {
+    "表 3-3": {
+      "col_widths_cm": [1.8, 6.6, 6.4]
+    },
+    "表 4-23": {
+      "col_widths_cm": [2.85, 4.35, 3.55, 1.35, 2.90],
+      "font_size_pt": 9.5
+    },
+    "表 4-24": {
+      "col_widths_cm": [1.50, 1.65, 5.85, 3.50, 2.50]
+    },
+    "表 4-25": {
+      "col_widths_cm": [1.75, 1.65, 5.70, 3.50, 2.40]
+    },
+    "表 5-14": {
+      "col_widths_cm": [1.95, 1.90, 5.55, 5.40]
+    },
+    "表 5-15": {
+      "col_widths_cm": [1.95, 1.90, 5.55, 5.40]
+    }
+  },
   "headings": {}
 }

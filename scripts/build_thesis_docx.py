@@ -152,7 +152,7 @@ def page_number_format(section, fmt="decimal", start=1):
     pg.set(qn("w:start"), str(start))
 
 
-def set_section_margins(section, top=2.9, bottom=2.75, left=3.0, right=2.5):
+def set_section_margins(section, top=2.9, bottom=3.02, left=3.0, right=2.5):
     section.page_width = Cm(21.0)
     section.page_height = Cm(29.7)
     section.left_margin = Cm(left)
@@ -252,8 +252,12 @@ def build_table(doc, rows, caption_key="", overrides=None):
         widths = list(ov["col_widths_cm"])
         total_cm = sum(widths)
     elif head[:3] in (["字段名称", "数据类型", "是否为主键"], ["字段名", "数据类型", "主键"]) and cols == 5:
-        # 合理分配：让“数据类型”容纳 BIGINT UNSIGNED / VARCHAR(128) 不易折行，“字段说明”更宽敞
-        widths = [3.10, 3.20, 2.05, 2.05, 4.40]
+        # 5列数据库表：确保“是否为主键/是否可为空/BIGINT UNSIGNED”全单行显示
+        widths = [3.50, 3.45, 2.25, 2.25, 3.55]
+        total_cm = sum(widths)
+    elif head == ["接口", "方法", "路径", "说明", "请求参数", "响应数据"] and cols == 6:
+        # 第5章6列接口表：确保 PATCH 与四字接口名不拆行
+        widths = [2.05, 1.55, 3.35, 2.35, 3.10, 2.40]
         total_cm = sum(widths)
     else:
         lens = []
@@ -388,6 +392,8 @@ def add_code(doc, lines):
         pf.space_before = Pt(2 if idx == 0 else 0)
         pf.space_after = Pt(2 if idx == len(lines) - 1 else 0)
         pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        if idx < min(2, len(lines) - 1):
+            pf.keep_with_next = True
         run = p.add_run(line if line else " ")
         set_font(run, TNR, 10.5, ascii_font=TNR)
         run.font.italic = True
@@ -596,7 +602,7 @@ def build_docx(md_path, out_path):
 
     # ---- 前置节：声明、授权书、中英文摘要、目录（罗马页码） ----
     front_sec = doc.add_section(WD_SECTION.NEW_PAGE)
-    set_section_margins(front_sec, top=2.9, bottom=2.75, left=3.0, right=2.5)
+    set_section_margins(front_sec, top=2.9, bottom=3.02, left=3.0, right=2.5)
     front_sec.header.is_linked_to_previous = False
     front_sec.footer.is_linked_to_previous = False
     setup_header_footer(front_sec)
@@ -684,12 +690,14 @@ def build_docx(md_path, out_path):
         doc.add_paragraph()
     p = doc.add_paragraph()
     p.paragraph_format.first_line_indent = Pt(0)
-    add_inline(p, "作者签名：____________        指导教师签名：____________", size=14, font="等线")
+    p.paragraph_format.tab_stops.add_tab_stop(Cm(7.8))
+    add_inline(p, "作者签名：____________\t指导教师签名：____________", size=14, font="等线")
     for _ in range(2):
         doc.add_paragraph()
     p = doc.add_paragraph()
     p.paragraph_format.first_line_indent = Pt(0)
-    add_inline(p, "日期：    年  月  日            日期：    年  月  日", size=14, font="等线")
+    p.paragraph_format.tab_stops.add_tab_stop(Cm(7.8))
+    add_inline(p, "日期：    年  月  日\t日期：    年  月  日", size=14, font="等线")
 
     # ---- 正文 Markdown ----
     with open(md_path, encoding="utf-8") as fp:
@@ -700,6 +708,7 @@ def build_docx(md_path, out_path):
 
     i = 0
     toc_done = False
+    in_en_abstract = False
     n = len(lines)
 
     doc.add_page_break()
@@ -712,6 +721,7 @@ def build_docx(md_path, out_path):
 
         if line.startswith("# "):
             title = line[2:].strip()
+            in_en_abstract = (title == "Abstract")
             if is_chapter(title) and title.startswith("1") and not toc_done:
                 doc.add_page_break()
                 h = doc.add_paragraph()
@@ -727,7 +737,7 @@ def build_docx(md_path, out_path):
                 add_field(p, 'TOC \\o "1-3" \\h \\z \\u', size=12)
 
                 new_sec = doc.add_section(WD_SECTION.NEW_PAGE)
-                set_section_margins(new_sec, top=2.9, bottom=2.75, left=3.0, right=2.5)
+                set_section_margins(new_sec, top=2.9, bottom=3.02, left=3.0, right=2.5)
                 new_sec.header.is_linked_to_previous = True
                 new_sec.footer.is_linked_to_previous = True
                 page_number_format(new_sec, "decimal", 1)
@@ -751,14 +761,14 @@ def build_docx(md_path, out_path):
                     pf.first_line_indent = Pt(0)
                     pf.keep_with_next = True
                     if k == 0:
-                        pf.space_before = Pt(4 if tight else 2)
-                        pf.space_after = Pt(24 if tight else 26)
+                        pf.space_before = Pt(2)
+                        pf.space_after = Pt(14 if tight else 26)
                         if tight:
                             pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-                            pf.line_spacing = Pt(25)
+                            pf.line_spacing = Pt(23)
                         add_inline(para, txt, size=18, bold=tight, font=(TNR if tight else HEI))
                     elif tight:
-                        pf.space_after = Pt(18 if k == 1 else 20)
+                        pf.space_after = Pt(10 if k == 1 else 14)
                         add_inline(para, txt, size=14, bold=True, font=TNR)
                     else:
                         pf.space_after = Pt(18 if k == 1 else 20)
@@ -848,13 +858,24 @@ def build_docx(md_path, out_path):
                 i += 1
                 continue
 
-        if line.startswith("图 ") and re.match(r"^图 \d+-\d+", line.strip()):
-            add_caption(doc, line.strip(), keep_next=False)
+        sline = line.strip()
+        if (
+            sline.startswith("图 ")
+            and re.match(r"^图 \d+-\d+\s+\S", sline)
+            and not sline.endswith(("。", "；", "，", "："))
+            and len(sline) <= 40
+        ):
+            add_caption(doc, sline, keep_next=False)
             i += 1
             continue
 
-        if line.startswith("表 ") and re.match(r"^表 \d+-\d+", line.strip()):
-            caption = line.strip()
+        if (
+            sline.startswith("表 ")
+            and re.match(r"^表 \d+-\d+\s+\S", sline)
+            and not sline.endswith(("。", "；", "，", "："))
+            and len(sline) <= 40
+        ):
+            caption = sline
             cap_m = re.match(r"^(表\s*\d+-\d+)", caption)
             cap_key = cap_m.group(1) if cap_m else caption
             tov = overrides.get("tables", {}).get(cap_key, {})
@@ -924,12 +945,15 @@ def build_docx(md_path, out_path):
             continue
 
         # 兼容 Markdown 加粗标签（如 **关键词**：）
+        if in_en_abstract:
+            p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+            p.paragraph_format.line_spacing = Pt(18.5)
         clean_head = re.sub(r"^\*\*(摘要|关键词|Abstract|Key Words)\*\*", r"\1", text)
         label_specs = [
             ("摘要：", 12, False, HEI, 0),
             ("关键词：", 12, False, HEI, 14),
             ("Abstract:", 12, True, TNR, 0),
-            ("Key Words:", 12, True, TNR, 14),
+            ("Key Words:", 12, True, TNR, 10),
         ]
         matched = False
         for label, size, bold, font, sp_before in label_specs:
@@ -946,6 +970,8 @@ def build_docx(md_path, out_path):
                 matched = True
                 break
         if not matched:
+            if re.match(r"^代码\s*\d+-\d+\s+\S", text) and not text.endswith(("。", "；")):
+                p.paragraph_format.keep_with_next = True
             add_inline(p, text)
         i += 1
 

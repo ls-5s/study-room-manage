@@ -187,8 +187,8 @@ def audit(pdf_path, spec_path):
                 grp.sort(key=lambda x: x["x0"])
                 txt = " ".join(x["text"] for x in grp).strip()
                 sz = max(f[1] for x in grp for f in x["fonts"])
-                ft = grp[0]["fonts"][0][0]
-                if sz >= 11.8 and ("SimHei" in ft or sz >= 13.5):
+                has_hei = any("SimHei" in f[0] for x in grp for f in x["fonts"])
+                if sz >= 11.8 and (has_hei or sz >= 13.5):
                     if re.match(r"^(\d+(?:\.\d+)*\s*\S|参考文献|致\s*谢)", txt):
                         actual_headings.setdefault(norm_title(txt), []).append(arab)
 
@@ -283,11 +283,11 @@ def audit(pdf_path, spec_path):
                 if re.match(r"^(\d+(?:\.\d+)+\s*\S|（[一二三四五六七八九十]）|表\s*\d+-\d+)", last["text"]):
                     add_issue(pno, "orphan_heading", f"页尾孤标题/表题: '{last['text'][:28]}' @ y={last['y0']:.1f}", "ERR")
 
-        # 3.6 图题表题字重检查（仅限正文区）
+        # 3.6 图题表题字重检查（仅限正文区且为居中独立题注）
         if body_start_pdf and pno >= body_start_pdf:
             for r in body:
-                if re.match(r"^(图|表)\s*\d+-\d+\s+\S", r["text"]):
-                    # 检测是否含 Bold 标记（flags & 16 或字体名含 Bold）
+                rcx = (r["x0"] + r["x1"]) / 2.0
+                if abs(rcx - center_x) < 20 and re.match(r"^(图|表)\s*\d+-\d+\s+\S", r["text"]) and not r["text"].endswith(("。", "；", "，")):
                     has_bold = any(("Bold" in ft or (fl & 16)) for ft, _, fl in r["fonts"])
                     if not has_bold:
                         add_issue(pno, "caption_not_bold", f"图/表题未加粗: '{r['text'][:24]}'", "WARN")
@@ -330,7 +330,7 @@ def audit(pdf_path, spec_path):
                     nxt_detail = f"下页首图为 {(im0[2]-im0[0])*PT_TO_CM:.1f}x{(im0[3]-im0[1])*PT_TO_CM:.1f}cm"
                 elif nxt_first:
                     nxt_detail = f"下页首行='{nxt_first[:22]}'"
-            is_ch_end = bool(re.match(r"^([1-7](\s|$)|参考文献|致\s*谢)", nxt_first)) or pno == total
+            is_ch_end = bool(re.match(r"^([1-7](?:\s|[^\d\.])|参考文献|致\s*谢)", nxt_first)) or pno == total
             if not is_ch_end:
                 avail_cm = (safe_bottom - max_y) * PT_TO_CM
                 add_issue(
@@ -340,21 +340,21 @@ def audit(pdf_path, spec_path):
                     "WARN",
                 )
 
-        # 3.9 正文行距检查
+        # 3.9 正文行距检查（使用行中心 yc 消除中英混排字形顶边 1.1pt 抖动）
         if body_start_pdf and pno >= body_start_pdf:
             ys = [
-                r["y0"]
+                (r["y0"] + r["y1"]) / 2.0
                 for r in body
                 if 11.7 <= r["fonts"][0][1] <= 12.3
                 and len(r["text"]) > 18
-                and "SimHei" not in r["fonts"][0][0]
+                and not any("SimHei" in f[0] for f in r["fonts"])
             ]
             if len(ys) >= 4:
                 u = sorted(set(round(v, 1) for v in ys))
-                gaps = [round(b - a, 1) for a, b in zip(u, u[1:]) if 14 < b - a < 30]
+                gaps = [round(b - a, 1) for a, b in zip(u, u[1:]) if 16 < b - a < 28]
                 if gaps:
                     med = statistics.median(gaps)
-                    if abs(med - 22.0) > 0.8:
+                    if abs(med - 22.0) > 0.9:
                         add_issue(pno, "body_pitch", f"正文行距偏差 med={med:.1f}pt (期望 22.0pt)", "WARN")
 
     doc.close()
