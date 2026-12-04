@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""合并草稿并按实测版式生成 DOCX。"""
+"""合并草稿并按参考论文实测版式 + layout_overrides.json 生成 DOCX。"""
+import json
 import os
 import re
 
@@ -7,13 +8,14 @@ from docx import Document
 from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
-from docx.oxml import OxmlElement
-from docx.oxml.ns import qn
+from docx.oxml import OxmlElement, parse_xml
+from docx.oxml.ns import nsdecls, qn
 from docx.shared import Cm, Pt, RGBColor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DRAFT = os.path.join(ROOT, "thesis", "drafts")
 FINAL = os.path.join(ROOT, "docs", "论文终稿")
+OVERRIDES_PATH = os.path.join(ROOT, "thesis", "layout_overrides.json")
 
 ORDER = [
     "00-摘要.md", "01-绪论.md", "02-关键技术.md", "03-需求分析.md",
@@ -25,6 +27,13 @@ SONG = "宋体"
 HEI = "黑体"
 TNR = "Times New Roman"
 MONO = "Consolas"
+
+
+def load_overrides():
+    if os.path.exists(OVERRIDES_PATH):
+        with open(OVERRIDES_PATH, encoding="utf-8") as fp:
+            return json.load(fp)
+    return {"images": {}, "tables": {}, "headings": {}}
 
 
 def merge():
@@ -40,7 +49,7 @@ def merge():
     return out, text
 
 
-def set_font(run, name=SONG, size=12, bold=False, color=None):
+def set_font(run, name=SONG, size=12, bold=False, color=None, ascii_font=None):
     run.font.name = name
     run.font.size = Pt(size)
     run.font.bold = bold
@@ -51,9 +60,10 @@ def set_font(run, name=SONG, size=12, bold=False, color=None):
     if rfonts is None:
         rfonts = OxmlElement("w:rFonts")
         rpr.append(rfonts)
+    af = ascii_font or (TNR if name in (SONG, HEI, "楷体", "等线") else name)
     rfonts.set(qn("w:eastAsia"), name)
-    rfonts.set(qn("w:ascii"), TNR if name == SONG else name)
-    rfonts.set(qn("w:hAnsi"), TNR if name == SONG else name)
+    rfonts.set(qn("w:ascii"), af)
+    rfonts.set(qn("w:hAnsi"), af)
 
 
 def body_style(doc):
@@ -61,15 +71,16 @@ def body_style(doc):
     st.font.name = SONG
     st.font.size = Pt(12)
     st.element.rPr.rFonts.set(qn("w:eastAsia"), SONG)
+    st.element.rPr.rFonts.set(qn("w:ascii"), TNR)
+    st.element.rPr.rFonts.set(qn("w:hAnsi"), TNR)
     pf = st.paragraph_format
     pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
     pf.line_spacing = Pt(22)
     pf.first_line_indent = Pt(24)
     pf.space_before = Pt(0)
     pf.space_after = Pt(0)
-
-
-    doc.styles["Normal"].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    pf.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    pf.widow_control = True
 
 
 def style_heading(doc, name, size, align, before, after, bold=False):
@@ -88,12 +99,11 @@ def style_heading(doc, name, size, align, before, after, bold=False):
     pf.first_line_indent = Pt(0)
     pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
     pf.line_spacing = Pt(24)
+    pf.keep_with_next = True
+    pf.keep_together = True
 
 
 def ensure_toc_styles(doc):
-    from docx.oxml import parse_xml
-    from docx.oxml.ns import nsdecls
-
     styles = doc.styles.element
     existing = {s.get(qn("w:styleId")) for s in styles.findall(qn("w:style"))}
     for level in (1, 2, 3):
@@ -101,7 +111,6 @@ def ensure_toc_styles(doc):
         if sid in existing:
             continue
         name = "toc %d" % level
-        left = 0 if level == 1 else (2 if level == 2 else 4)
         xml = (
             '<w:style %s w:type="paragraph" w:styleId="%s">'
             '<w:name w:val="%s"/><w:basedOn w:val="Normal"/>'
@@ -115,7 +124,7 @@ def ensure_toc_styles(doc):
         styles.append(parse_xml(xml))
 
 
-def add_field(paragraph, instr, size=9):
+def add_field(paragraph, instr, size=10.5):
     run = paragraph.add_run()
     fld_begin = OxmlElement("w:fldChar")
     fld_begin.set(qn("w:fldCharType"), "begin")
@@ -130,7 +139,7 @@ def add_field(paragraph, instr, size=9):
     run._r.append(instr_el)
     run._r.append(fld_sep)
     run._r.append(fld_end)
-    set_font(run, SONG, size)
+    set_font(run, SONG, size, ascii_font=TNR)
 
 
 def page_number_format(section, fmt="decimal", start=1):
@@ -143,21 +152,38 @@ def page_number_format(section, fmt="decimal", start=1):
     pg.set(qn("w:start"), str(start))
 
 
+def set_section_margins(section, top=2.9, bottom=2.75, left=3.0, right=2.5):
+    section.page_width = Cm(21.0)
+    section.page_height = Cm(29.7)
+    section.left_margin = Cm(left)
+    section.right_margin = Cm(right)
+    section.top_margin = Cm(top)
+    section.bottom_margin = Cm(bottom)
+
+
 def setup_header_footer(section):
-    section.header_distance = Cm(2.0)
-    section.footer_distance = Cm(1.94)
+    section.header_distance = Cm(1.95)
+    section.footer_distance = Cm(1.85)
+
     header = section.header
     p = header.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_before = Pt(0)
-    p.paragraph_format.space_after = Pt(0)
+    pf = p.paragraph_format
+    pf.first_line_indent = Pt(0)
+    pf.left_indent = Pt(0)
+    pf.right_indent = Pt(0)
+    pf.space_before = Pt(0)
+    pf.space_after = Pt(0)
+    pf.line_spacing_rule = WD_LINE_SPACING.SINGLE
     run = p.add_run("成都锦城学院毕业论文（设计）")
     set_font(run, "华文行楷", 10.5)
+
+    # 参考论文实测：上细下粗文武线 (thinThickSmallGap，粗线约 3.0pt = 24 eighth-pt)
     pPr = p._p.get_or_add_pPr()
     pBdr = OxmlElement("w:pBdr")
     bottom = OxmlElement("w:bottom")
-    bottom.set(qn("w:val"), "double")
-    bottom.set(qn("w:sz"), "6")
+    bottom.set(qn("w:val"), "thinThickSmallGap")
+    bottom.set(qn("w:sz"), "24")
     bottom.set(qn("w:space"), "2")
     bottom.set(qn("w:color"), "000000")
     pBdr.append(bottom)
@@ -166,67 +192,92 @@ def setup_header_footer(section):
     footer = section.footer
     fp = footer.paragraphs[0]
     fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    fpf = fp.paragraph_format
+    fpf.first_line_indent = Pt(0)
+    fpf.left_indent = Pt(0)
+    fpf.right_indent = Pt(0)
+    fpf.space_before = Pt(0)
+    fpf.space_after = Pt(0)
+    fpf.line_spacing_rule = WD_LINE_SPACING.SINGLE
     add_field(fp, "PAGE", size=10.5)
 
 
-def clear_runs(p):
-    for r in list(p.runs):
-        r._element.getparent().remove(r._element)
-
-
-def add_inline(paragraph, text, size=12, bold=False, font=SONG):
+def add_inline(paragraph, text, size=12, bold=False, font=SONG, ascii_font=None):
     tokens = re.split(r"(<sup>.*?</sup>|\*\*.*?\*\*|`[^`]*`)", text)
     for tok in tokens:
         if not tok:
             continue
         if tok.startswith("<sup>"):
             run = paragraph.add_run(tok[5:-6])
-            set_font(run, font, max(size - 3, 8))
+            set_font(run, font, max(size - 3, 8), bold=bold, ascii_font=ascii_font)
             run.font.superscript = True
         elif tok.startswith("`") and tok.endswith("`") and len(tok) > 2:
             run = paragraph.add_run(tok[1:-1])
-            set_font(run, font, size)
+            set_font(run, font, size, bold=bold, ascii_font=ascii_font)
         elif tok.startswith("**") and tok.endswith("**") and len(tok) > 4:
             run = paragraph.add_run(tok[2:-2])
-            set_font(run, font, size, True)
+            set_font(run, font, size, bold=True, ascii_font=ascii_font)
         else:
             run = paragraph.add_run(tok)
-            set_font(run, font, size, bold)
+            set_font(run, font, size, bold=bold, ascii_font=ascii_font)
 
 
-def three_line_table(doc, rows):
+def set_cell_borders(cell, **edges):
+    tcPr = cell._tc.get_or_add_tcPr()
+    tcB = tcPr.find(qn("w:tcBorders"))
+    if tcB is None:
+        tcB = OxmlElement("w:tcBorders")
+        tcPr.append(tcB)
+    for edge, spec in edges.items():
+        old = tcB.find(qn(f"w:{edge}"))
+        if old is not None:
+            tcB.remove(old)
+        el = OxmlElement(f"w:{edge}")
+        val, sz = spec
+        el.set(qn("w:val"), val)
+        if val != "none":
+            el.set(qn("w:sz"), str(sz))
+            el.set(qn("w:color"), "000000")
+        tcB.append(el)
+
+
+def build_table(doc, rows, caption_key="", overrides=None):
+    """按参考论文样式建表：开放式无左右外框线、垂直居中、跨页重复表头。"""
+    ov = (overrides or {}).get("tables", {}).get(caption_key, {})
     cols = len(rows[0])
     head = [c.strip() for c in rows[0]]
-    if head[:3] in (["字段名称", "数据类型", "是否为主键"], ["字段名", "数据类型", "主键"]):
-        widths = [3.39, 2.94, 2.94, 2.94, 3.39]
+    total_cm = ov.get("width_cm", 14.8)
+
+    if "col_widths_cm" in ov and len(ov["col_widths_cm"]) == cols:
+        widths = list(ov["col_widths_cm"])
+        total_cm = sum(widths)
+    elif head[:3] in (["字段名称", "数据类型", "是否为主键"], ["字段名", "数据类型", "主键"]) and cols == 5:
+        # 合理分配：让“数据类型”容纳 BIGINT UNSIGNED / VARCHAR(128) 不易折行，“字段说明”更宽敞
+        widths = [3.10, 3.20, 2.05, 2.05, 4.40]
+        total_cm = sum(widths)
     else:
         lens = []
         for c in range(cols):
             longest = max((len(r[c]) if c < len(r) else 0) for r in rows)
-            lens.append(max(longest, 3) ** 0.75)
+            lens.append(max(longest, 3) ** 0.72)
         total = sum(lens)
-        widths = [max(1.4, 15.5 * v / total) for v in lens]
-        scale = 15.5 / sum(widths)
+        widths = [max(1.5, total_cm * v / total) for v in lens]
+        scale = total_cm / sum(widths)
         widths = [w * scale for w in widths]
+
+    font_size = ov.get("font_size_pt", 10.5)
+    line_sp = ov.get("line_spacing_pt", 15.5)
+    # 默认仅短表（<=8行且无显式关闭）整表不跨页；长表允许自然跨页并重复表头
+    keep_together = ov.get("keep_together", len(rows) <= 8)
+
     table = doc.add_table(rows=len(rows), cols=cols)
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
-    table.autofit = True
-    for idx_w, wcm in enumerate(widths):
-        for cell in table.columns[idx_w].cells:
-            cell.width = Cm(wcm)
-    for ri, row in enumerate(table.rows):
-        trPr = row._tr.get_or_add_trPr()
-        cant = OxmlElement("w:cantSplit")
-        trPr.append(cant)
-        if ri < len(table.rows) - 1:
-            for cell in row.cells:
-                for para in cell.paragraphs:
-                    para.paragraph_format.keep_with_next = True
+    table.autofit = False
 
     tbl = table._tbl
     tblPr = tbl.tblPr
 
-    total_twips = int(Cm(15.5).twips)
+    total_twips = int(Cm(total_cm).twips)
     tblW = tblPr.find(qn("w:tblW"))
     if tblW is None:
         tblW = OxmlElement("w:tblW")
@@ -240,10 +291,11 @@ def three_line_table(doc, rows):
         tblPr.append(layout)
     layout.set(qn("w:type"), "fixed")
 
+    # 合理内边距：左右留呼吸空间防止文字贴框，上下紧凑使单行高对齐参考论文 ~22.5pt
     margins = OxmlElement("w:tblCellMar")
-    for side in ("top", "bottom", "left", "right"):
+    for side, val in (("top", "55"), ("bottom", "55"), ("left", "75"), ("right", "75")):
         el = OxmlElement("w:" + side)
-        el.set(qn("w:w"), "0")
+        el.set(qn("w:w"), val)
         el.set(qn("w:type"), "dxa")
         margins.append(el)
     tblPr.append(margins)
@@ -254,103 +306,139 @@ def three_line_table(doc, rows):
         for idx_w, wcm in enumerate(widths[:len(cols_el)]):
             cols_el[idx_w].set(qn("w:w"), str(int(Cm(wcm).twips)))
 
+    # 开放边框（对齐参考论文 P39）：无左右外框线，保留顶底与内部网格线
     borders = OxmlElement("w:tblBorders")
-    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+    border_spec = {
+        "top": ("single", "6"),
+        "bottom": ("single", "6"),
+        "left": ("none", "0"),
+        "right": ("none", "0"),
+        "insideH": ("single", "4"),
+        "insideV": ("single", "4"),
+    }
+    for edge, (val, sz) in border_spec.items():
         el = OxmlElement(f"w:{edge}")
-        el.set(qn("w:val"), "single")
-        el.set(qn("w:sz"), "4")
-        el.set(qn("w:color"), "000000")
+        el.set(qn("w:val"), val)
+        if val != "none":
+            el.set(qn("w:sz"), sz)
+            el.set(qn("w:color"), "000000")
         borders.append(el)
     tblPr.append(borders)
 
-    for i, row in enumerate(rows):
-        for j, cell_text in enumerate(row):
-            cell = table.cell(i, j)
+    for idx_w, wcm in enumerate(widths):
+        for cell in table.columns[idx_w].cells:
+            cell.width = Cm(wcm)
+
+    for ri, row in enumerate(table.rows):
+        trPr = row._tr.get_or_add_trPr()
+        trPr.append(OxmlElement("w:cantSplit"))
+        if ri == 0:
+            trPr.append(OxmlElement("w:tblHeader"))
+
+        for ci, cell_text in enumerate(rows[ri]):
+            cell = table.cell(ri, ci)
+            cell.width = Cm(widths[ci])
+            cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
             cell.text = ""
             p = cell.paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p.paragraph_format.first_line_indent = Pt(0)
-            p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-            p.paragraph_format.line_spacing = Pt(23.5)
-            p.paragraph_format.space_before = Pt(0)
-            p.paragraph_format.space_after = Pt(0)
-            add_inline(p, cell_text, size=10.5)
-        if i == 0:
-            for cell in table.rows[0].cells:
-                tcPr = cell._tc.get_or_add_tcPr()
-                tcB = OxmlElement("w:tcBorders")
-                bottom = OxmlElement("w:bottom")
-                bottom.set(qn("w:val"), "single")
-                bottom.set(qn("w:sz"), "4")
-                bottom.set(qn("w:color"), "000000")
-                tcB.append(bottom)
-                tcPr.append(tcB)
+            pf = p.paragraph_format
+            pf.first_line_indent = Pt(0)
+            pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+            pf.line_spacing = Pt(line_sp)
+            pf.space_before = Pt(0)
+            pf.space_after = Pt(0)
+            if ri == 0 or (keep_together and ri < len(rows) - 1):
+                pf.keep_with_next = True
+            add_inline(p, cell_text, size=font_size, bold=(ri == 0 and ov.get("bold_header", False)))
+
+            if ri == 0:
+                set_cell_borders(cell, bottom=("single", 6))
+
+    # 表后加极小间距段落避免连续两表贴死（通过下一段 space_before 控制）
     return table
 
 
-def add_caption(doc, text, keep_next=False):
+def add_caption(doc, text, keep_next=False, space_before=None, space_after=None, page_break_before=False):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.first_line_indent = Pt(0)
-    p.paragraph_format.space_before = Pt(6.3)
-    p.paragraph_format.space_after = Pt(0.2 if keep_next else 7.2)
-    p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
+    pf = p.paragraph_format
+    pf.first_line_indent = Pt(0)
+    pf.space_before = Pt(space_before if space_before is not None else (8.0 if keep_next else 4.0))
+    pf.space_after = Pt(space_after if space_after is not None else (3.0 if keep_next else 8.0))
+    pf.line_spacing_rule = WD_LINE_SPACING.SINGLE
+    pf.keep_together = True
+    if page_break_before:
+        pf.page_break_before = True
     if keep_next:
-        p.paragraph_format.keep_with_next = True
-    add_inline(p, text, size=10.5)
+        pf.keep_with_next = True
+    # 参考论文实测：图题、表题均为五号（10.5pt）全行加粗
+    add_inline(p, text, size=10.5, bold=True)
+    return p
 
 
 def add_code(doc, lines):
-    for line in lines:
+    for idx, line in enumerate(lines):
         p = doc.add_paragraph()
-        p.paragraph_format.first_line_indent = Pt(0)
-        p.paragraph_format.left_indent = Pt(5.6)
-        p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-        p.paragraph_format.line_spacing = Pt(20)
-        p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(0)
+        pf = p.paragraph_format
+        pf.first_line_indent = Pt(0)
+        pf.left_indent = Pt(5.6)
+        pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+        pf.line_spacing = Pt(20)
+        pf.space_before = Pt(2 if idx == 0 else 0)
+        pf.space_after = Pt(2 if idx == len(lines) - 1 else 0)
+        pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
         run = p.add_run(line if line else " ")
-        set_font(run, "Times New Roman", 10.5)
+        set_font(run, TNR, 10.5, ascii_font=TNR)
         run.font.italic = True
 
-def add_image(doc, path, width_cm=15.5):
+
+def add_image(doc, path, width_cm=15.0, overrides=None):
+    basename = os.path.basename(path)
+    ov = (overrides or {}).get("images", {}).get(basename, {})
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.first_line_indent = Pt(0)
-    p.paragraph_format.space_before = Pt(6)
-    p.paragraph_format.space_after = Pt(3)
-    p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
-    p.paragraph_format.keep_with_next = True
+    pf = p.paragraph_format
+    pf.first_line_indent = Pt(0)
+    pf.space_before = Pt(ov.get("space_before_pt", 6))
+    pf.space_after = Pt(ov.get("space_after_pt", 3))
+    pf.line_spacing_rule = WD_LINE_SPACING.SINGLE
+    pf.keep_with_next = True
+    if ov.get("page_break_before"):
+        pf.page_break_before = True
+
     from PIL import Image as _Img
     with _Img.open(path) as im:
         w, h = im.size
-    target = width_cm
+
+    target_w = ov.get("width_cm", width_cm)
+    max_h = ov.get("max_height_cm", None)
     path_norm = path.replace("\\", "/")
-    if w and h and re.search(r"fig4-(?:[4-9]|1[0-9]|2[0-4])\.png$", path_norm):
-        # 参考稿的实体属性图宽度为 15.5 cm，横向画幅高度约 8-10 cm。
-        target = min(width_cm, 10.0 * w / h)
-    elif w and h and (h / w) * target > 18.3:
-        target = 18.3 * w / h
+
+    if max_h is not None and w and h:
+        target_w = min(target_w, max_h * w / h)
+    elif w and h and re.search(r"fig4-(?:[4-9]|1[0-9]|2[0-4])\.png$", path_norm):
+        target_w = min(target_w, 9.8 * w / h)
+    elif w and h and (h / w) * target_w > 17.8:
+        target_w = 17.8 * w / h
+
     run = p.add_run()
-    run.add_picture(path, width=Cm(target))
+    run.add_picture(path, width=Cm(target_w))
+    return p
 
 
 def build_docx(md_path, out_path):
+    overrides = load_overrides()
     doc = Document()
     body_style(doc)
     ensure_toc_styles(doc)
-    style_heading(doc, "Heading 1", 18, WD_ALIGN_PARAGRAPH.LEFT, 11, 2)
-    style_heading(doc, "Heading 2", 14, WD_ALIGN_PARAGRAPH.LEFT, 4, 2)
-    style_heading(doc, "Heading 3", 12, WD_ALIGN_PARAGRAPH.LEFT, 3, 2)
-    style_heading(doc, "Heading 4", 12, WD_ALIGN_PARAGRAPH.LEFT, 3, 3, bold=True)
+    style_heading(doc, "Heading 1", 18, WD_ALIGN_PARAGRAPH.LEFT, 11, 4, bold=False)
+    style_heading(doc, "Heading 2", 14, WD_ALIGN_PARAGRAPH.LEFT, 6, 3, bold=False)
+    style_heading(doc, "Heading 3", 12, WD_ALIGN_PARAGRAPH.LEFT, 4, 2, bold=False)
+    style_heading(doc, "Heading 4", 12, WD_ALIGN_PARAGRAPH.LEFT, 3, 2, bold=True)
 
     sec = doc.sections[0]
-    sec.page_width = Cm(21.0)
-    sec.page_height = Cm(29.7)
-    sec.left_margin = Cm(3.0)
-    sec.right_margin = Cm(2.5)
-    sec.top_margin = Cm(2.9)
-    sec.bottom_margin = Cm(2.5)
+    set_section_margins(sec, top=2.9, bottom=2.5, left=3.0, right=2.5)
 
     # 封面独立成节：无页眉、无页码
     sec.header.is_linked_to_previous = False
@@ -370,14 +458,14 @@ def build_docx(md_path, out_path):
     p.paragraph_format.first_line_indent = Pt(0)
     p.paragraph_format.space_after = Pt(32)
     run = p.add_run("成都锦城学院")
-    set_font(run, "微软雅黑", 24.5, True)
+    set_font(run, "微软雅黑", 24.5, True, ascii_font="微软雅黑")
 
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.first_line_indent = Pt(0)
     p.paragraph_format.space_after = Pt(46)
     run = p.add_run("本科生毕业论文（设计）")
-    set_font(run, "华文中宋", 26, False)
+    set_font(run, "华文中宋", 26, False, ascii_font="华文中宋")
 
     def para_bottom_border(paragraph, sz=6):
         pPr = paragraph._p.get_or_add_pPr()
@@ -437,7 +525,7 @@ def build_docx(md_path, out_path):
     SIZE = 14
     W_LABEL, W_VALUE = Cm(2.27), Cm(6.98)
 
-    def cell_text(cell, text, width, is_label, size=SIZE, row_h=None, align=None):
+    def cell_text(cell, text, width, is_label, size=SIZE, align=None):
         cell.width = width
         cell.vertical_alignment = WD_ALIGN_VERTICAL.BOTTOM
         para = cell.paragraphs[0]
@@ -448,8 +536,7 @@ def build_docx(md_path, out_path):
         pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
         pf.line_spacing = Pt(size)
         if is_label:
-            para.alignment = (WD_ALIGN_PARAGRAPH.DISTRIBUTE
-                              if len(text) <= 2 else WD_ALIGN_PARAGRAPH.LEFT)
+            para.alignment = (WD_ALIGN_PARAGRAPH.DISTRIBUTE if len(text) <= 2 else WD_ALIGN_PARAGRAPH.LEFT)
         else:
             para.alignment = align or WD_ALIGN_PARAGRAPH.CENTER
             para_bottom_border(para)
@@ -465,9 +552,11 @@ def build_docx(md_path, out_path):
     fix_layout(table, [W_LABEL, W_VALUE])
 
     table = doc.add_table(rows=3, cols=2)
-    for i, (label, value) in enumerate([("二级学院", "计算机学院"),
-                                       ("专业", "计算机科学与技术"),
-                                       ("学生姓名", "李洋")]):
+    for i, (label, value) in enumerate([
+        ("二级学院", "计算机学院"),
+        ("专业", "计算机科学与技术"),
+        ("学生姓名", "李洋"),
+    ]):
         table.rows[i].height = Cm(1.92)
         cell_text(table.cell(i, 0), label, W_LABEL, True)
         cell_text(table.cell(i, 1), value, W_VALUE, False)
@@ -477,9 +566,9 @@ def build_docx(md_path, out_path):
     table.rows[0].height = Cm(1.92)
     widths = [Cm(2.27), Cm(3.22), Cm(1.15), Cm(2.56)]
     cell_text(table.cell(0, 0), "学号", widths[0], True)
-    cell_text(table.cell(0, 1), "233020152", widths[1], False, align=WD_ALIGN_PARAGRAPH.LEFT)
+    cell_text(table.cell(0, 1), "233020152", widths[1], False, align=WD_ALIGN_PARAGRAPH.CENTER)
     cell_text(table.cell(0, 2), "年级", widths[2], True)
-    cell_text(table.cell(0, 3), "2023", widths[3], False, align=WD_ALIGN_PARAGRAPH.LEFT)
+    cell_text(table.cell(0, 3), "2023", widths[3], False, align=WD_ALIGN_PARAGRAPH.CENTER)
     fix_layout(table, widths)
 
     table = doc.add_table(rows=1, cols=2)
@@ -497,40 +586,39 @@ def build_docx(md_path, out_path):
     p.paragraph_format.left_indent = Cm(8.24)
     p.paragraph_format.first_line_indent = Pt(0)
     add_inline(p, "教务处  制表", size=16)
+
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    p.paragraph_format.left_indent = Cm(8.85)
+    p.paragraph_format.left_indent = Cm(8.24)
     p.paragraph_format.first_line_indent = Pt(0)
     p.paragraph_format.space_before = Pt(12)
     add_inline(p, "2026 年 11 月 12 日", size=15)
 
-    # 声明起另起一节：有页眉、罗马页码
-    body_sec = doc.add_section(WD_SECTION.NEW_PAGE)
-    body_sec.left_margin = Cm(3.0)
-    body_sec.right_margin = Cm(2.5)
-    body_sec.top_margin = Cm(2.9)
-    body_sec.bottom_margin = Cm(2.5)
-    body_sec.header.is_linked_to_previous = False
-    body_sec.footer.is_linked_to_previous = False
-    setup_header_footer(body_sec)
-    page_number_format(body_sec, "upperRoman", 1)
+    # ---- 前置节：声明、授权书、中英文摘要、目录（罗马页码） ----
+    front_sec = doc.add_section(WD_SECTION.NEW_PAGE)
+    set_section_margins(front_sec, top=2.9, bottom=2.75, left=3.0, right=2.5)
+    front_sec.header.is_linked_to_previous = False
+    front_sec.footer.is_linked_to_previous = False
+    setup_header_footer(front_sec)
+    page_number_format(front_sec, "upperRoman", 1)
+
+    # P2：学术诚信声明（参考论文标题黑体 18pt 加粗居中）
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.first_line_indent = Pt(0)
-    p.paragraph_format.space_before = Pt(2)
-    p.paragraph_format.space_after = Pt(22)
-    p.paragraph_format.left_indent = Cm(0.66)
+    p.paragraph_format.space_before = Pt(4)
+    p.paragraph_format.space_after = Pt(20)
     run = p.add_run("成都锦城学院")
-    set_font(run, HEI, 18, False)
+    set_font(run, HEI, 18, True)
+
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.first_line_indent = Pt(0)
     p.paragraph_format.space_after = Pt(14)
-    p.paragraph_format.left_indent = Cm(0.66)
     run = p.add_run("毕业论文（设计）学术诚信声明")
-    set_font(run, HEI, 18, False)
+    set_font(run, HEI, 18, True)
 
-    def decl_body(text, spacing=38, gap_before=41):
+    def decl_body(text, spacing=38, gap_before=40):
         para = doc.add_paragraph()
         pf = para.paragraph_format
         pf.first_line_indent = Pt(28)
@@ -541,9 +629,11 @@ def build_docx(md_path, out_path):
         add_inline(para, text, size=14, font="等线")
         return para
 
-    decl_body("本人郑重声明：所呈交的毕业论文（设计），是本人在导师的指导下，独立进行研究工作所取得的成果。除文中已经注明引用的内容外，本论文（设计）不包含任何其他个人或集体已经发表或撰写过的作品成果。对本文的研究做出重要贡献的个人和集体，均已在文中以明确方式标明。本人完全意识到本声明的法律结果由本人承担。")
+    decl_body(
+        "本人郑重声明：所呈交的毕业论文（设计），是本人在导师的指导下，独立进行研究工作所取得的成果。除文中已经注明引用的内容外，本论文（设计）不包含任何其他个人或集体已经发表或撰写过的作品成果。对本文的研究做出重要贡献的个人和集体，均已在文中以明确方式标明。本人完全意识到本声明的法律结果由本人承担。"
+    )
 
-    for _ in range(9):
+    for _ in range(8):
         doc.add_paragraph()
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -560,26 +650,35 @@ def build_docx(md_path, out_path):
         p.paragraph_format.tab_stops.add_tab_stop(pos)
     add_inline(p, "日期：\t年\t月\t日", size=14, font="等线")
 
+    # P3：版权使用授权书
     doc.add_page_break()
     sp = doc.add_paragraph()
+    sp.paragraph_format.first_line_indent = Pt(0)
     sp.paragraph_format.space_before = Pt(0)
     sp.paragraph_format.space_after = Pt(0)
     sp.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-    sp.paragraph_format.line_spacing = Pt(84)
+    sp.paragraph_format.line_spacing = Pt(80)
+
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.first_line_indent = Pt(0)
     p.paragraph_format.space_before = Pt(0)
     p.paragraph_format.space_after = Pt(14)
     run = p.add_run("成都锦城学院")
-    set_font(run, HEI, 18, False)
+    set_font(run, HEI, 18, True)
+
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.first_line_indent = Pt(0)
     p.paragraph_format.space_after = Pt(16)
     run = p.add_run("毕业论文（设计）版权使用授权书")
-    set_font(run, HEI, 18, False)
-    decl_body("本毕业论文（设计）作者同意学校保留并向国家有关部门或机构送交论文的复印件和电子版，允许论文被查阅和借阅。本人授权成都锦城学院可以将本毕业论文（设计）的全部或部分内容编入有关数据库进行检索，可以采用影印、缩印或扫描等复制手段保存和汇编本毕业论文（设计）。", spacing=28.5, gap_before=56)
+    set_font(run, HEI, 18, True)
+
+    decl_body(
+        "本毕业论文（设计）作者同意学校保留并向国家有关部门或机构送交论文的复印件和电子版，允许论文被查阅和借阅。本人授权成都锦城学院可以将本毕业论文（设计）的全部或部分内容编入有关数据库进行检索，可以采用影印、缩印或扫描等复制手段保存和汇编本毕业论文（设计）。",
+        spacing=28.5,
+        gap_before=52,
+    )
 
     for _ in range(4):
         doc.add_paragraph()
@@ -596,12 +695,10 @@ def build_docx(md_path, out_path):
     with open(md_path, encoding="utf-8") as fp:
         lines = fp.read().split("\n")
 
-    i = 0
-    in_body = False
     def is_chapter(title):
-        import re as _re
-        return bool(_re.match(r"^\d+\s", title))
+        return bool(re.match(r"^\d+\s", title))
 
+    i = 0
     toc_done = False
     n = len(lines)
 
@@ -617,34 +714,29 @@ def build_docx(md_path, out_path):
             title = line[2:].strip()
             if is_chapter(title) and title.startswith("1") and not toc_done:
                 doc.add_page_break()
-                sp1 = doc.add_paragraph()
-                sp1.paragraph_format.space_before = Pt(0)
-                sp1.paragraph_format.space_after = Pt(0)
-                sp1.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-                sp1.paragraph_format.line_spacing = Pt(3)
                 h = doc.add_paragraph()
                 h.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 h.paragraph_format.first_line_indent = Pt(0)
-                h.paragraph_format.space_before = Pt(0)
-                h.paragraph_format.space_after = Pt(6.8)
+                h.paragraph_format.space_before = Pt(2)
+                h.paragraph_format.space_after = Pt(10)
                 run = h.add_run("目  录")
                 set_font(run, HEI, 18, False)
+
                 p = doc.add_paragraph()
                 p.paragraph_format.first_line_indent = Pt(0)
                 add_field(p, 'TOC \\o "1-3" \\h \\z \\u', size=12)
 
                 new_sec = doc.add_section(WD_SECTION.NEW_PAGE)
-                new_sec.left_margin = Cm(3.0)
-                new_sec.right_margin = Cm(2.5)
-                new_sec.top_margin = Cm(2.9)
-                new_sec.bottom_margin = Cm(2.5)
+                set_section_margins(new_sec, top=2.9, bottom=2.75, left=3.0, right=2.5)
                 new_sec.header.is_linked_to_previous = True
                 new_sec.footer.is_linked_to_previous = True
                 page_number_format(new_sec, "decimal", 1)
                 toc_done = True
-                in_body = True
 
             if title in ("摘要", "Abstract"):
+                if title == "Abstract":
+                    # 强制分页：彻底杜绝英文摘要标题掉进中文摘要页
+                    doc.add_page_break()
                 i += 1
                 picked = []
                 while i < n and len(picked) < 3:
@@ -653,44 +745,37 @@ def build_docx(md_path, out_path):
                     i += 1
                 tight = title == "Abstract"
                 for k, txt in enumerate(picked):
-                    if k == 0:
-                        sp0 = doc.add_paragraph()
-                        sp0.paragraph_format.space_before = Pt(0)
-                        sp0.paragraph_format.space_after = Pt(0)
-                        sp0.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-                        sp0.paragraph_format.line_spacing = Pt(8.5 if tight else 3)
                     para = doc.add_paragraph()
                     para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                    para.paragraph_format.first_line_indent = Pt(0)
+                    pf = para.paragraph_format
+                    pf.first_line_indent = Pt(0)
+                    pf.keep_with_next = True
                     if k == 0:
-                        para.paragraph_format.space_before = Pt(0)
-                        para.paragraph_format.space_after = Pt(31 if tight else 29)
+                        pf.space_before = Pt(4 if tight else 2)
+                        pf.space_after = Pt(24 if tight else 26)
                         if tight:
-                            para.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-                            para.paragraph_format.line_spacing = Pt(25.5)
-                            para.paragraph_format.space_before = Pt(5.5)
-                        add_inline(para, txt, size=18, bold=tight, font=("Times New Roman" if tight else HEI))
+                            pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+                            pf.line_spacing = Pt(25)
+                        add_inline(para, txt, size=18, bold=tight, font=(TNR if tight else HEI))
                     elif tight:
-                        para.paragraph_format.space_after = Pt(22)
-                        add_inline(para, txt, size=14, bold=True, font="Times New Roman")
+                        pf.space_after = Pt(18 if k == 1 else 20)
+                        add_inline(para, txt, size=14, bold=True, font=TNR)
                     else:
-                        para.paragraph_format.space_after = Pt(22)
-                        add_inline(para, txt, size=14, font="楷体")
+                        pf.space_after = Pt(18 if k == 1 else 20)
+                        # 参考论文实测：中文摘要“专业/学生/指导老师”为楷体 14pt 加粗
+                        add_inline(para, txt, size=14, bold=True, font="楷体")
                 continue
 
-            top_offset = ((is_chapter(title) and not title.startswith("1 "))
-                          or title in ("参考文献", "致谢"))
+            hov = overrides.get("headings", {}).get(title, {})
+            top_offset = (is_chapter(title) and not title.startswith("1 ")) or title in ("参考文献", "致谢")
 
             h = doc.add_paragraph(style="Heading 1")
-            h.paragraph_format.page_break_before = (is_chapter(title) and not title.startswith("1 ")) or title in ("参考文献", "致谢")
+            h.paragraph_format.page_break_before = hov.get("page_break_before", top_offset)
             if is_chapter(title):
-                h.paragraph_format.space_before = Pt(11) if title.startswith("1 ") else Pt(0)
+                h.paragraph_format.space_before = Pt(hov.get("space_before_pt", 8 if title.startswith("1 ") else 0))
             if title in ("参考文献", "致谢"):
                 h.paragraph_format.space_before = Pt(0)
-            if title == "参考文献":
-                h.paragraph_format.space_after = Pt(6.8)
-            if title == "致谢":
-                h.paragraph_format.space_after = Pt(6)
+                h.paragraph_format.space_after = Pt(8)
             if top_offset:
                 h.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
                 h.paragraph_format.line_spacing = Pt(25.5)
@@ -699,30 +784,53 @@ def build_docx(md_path, out_path):
             continue
 
         if line.startswith("## "):
+            title = line[3:].strip()
+            hov = overrides.get("headings", {}).get(title, {})
             h = doc.add_paragraph(style="Heading 2")
-            add_inline(h, line[3:].strip(), size=14, font=HEI)
+            if hov.get("page_break_before"):
+                h.paragraph_format.page_break_before = True
+            if "space_before_pt" in hov:
+                h.paragraph_format.space_before = Pt(hov["space_before_pt"])
+            add_inline(h, title, size=14, font=HEI)
             i += 1
             continue
 
         if line.startswith("### "):
+            title = line[4:].strip()
+            hov = overrides.get("headings", {}).get(title, {})
             h = doc.add_paragraph(style="Heading 3")
-            add_inline(h, line[4:].strip(), size=12, font=HEI)
+            if hov.get("page_break_before"):
+                h.paragraph_format.page_break_before = True
+            if "space_before_pt" in hov:
+                h.paragraph_format.space_before = Pt(hov["space_before_pt"])
+            add_inline(h, title, size=12, font=HEI)
             i += 1
             continue
 
         if line.startswith("#### "):
+            title = line[5:].strip()
+            hov = overrides.get("headings", {}).get(title, {})
             h = doc.add_paragraph(style="Heading 4")
-            add_inline(h, line[5:].strip(), size=12, font=HEI)
+            if hov.get("page_break_before"):
+                h.paragraph_format.page_break_before = True
+            add_inline(h, title, size=12, font=HEI)
             i += 1
             continue
 
-        m = re.match(r"^\*\*（[一二三四五六]）.*\*\*$", line.strip())
+        m = re.match(r"^\*\*（[一二三四五六七八九十]+）.*\*\*$", line.strip())
         if m:
+            sub_txt = line.strip().strip("*")
+            hov = overrides.get("headings", {}).get(sub_txt, {})
             h = doc.add_paragraph()
-            h.paragraph_format.first_line_indent = Pt(24)
-            h.paragraph_format.space_before = Pt(0)
-            h.paragraph_format.space_after = Pt(0)
-            add_inline(h, line.strip().strip("*"), size=12, font=SONG)
+            pf = h.paragraph_format
+            pf.first_line_indent = Pt(24)
+            pf.space_before = Pt(hov.get("space_before_pt", 2))
+            pf.space_after = Pt(0)
+            pf.keep_with_next = True
+            pf.keep_together = True
+            if hov.get("page_break_before"):
+                pf.page_break_before = True
+            add_inline(h, sub_txt, size=12, font=SONG)
             i += 1
             continue
 
@@ -736,22 +844,30 @@ def build_docx(md_path, out_path):
             if m:
                 img = os.path.normpath(os.path.join(FINAL, m.group(2)))
                 if os.path.exists(img):
-                    add_image(doc, img)
+                    add_image(doc, img, overrides=overrides)
                 i += 1
                 continue
 
         if line.startswith("图 ") and re.match(r"^图 \d+-\d+", line.strip()):
-            add_caption(doc, line.strip())
+            add_caption(doc, line.strip(), keep_next=False)
             i += 1
             continue
 
         if line.startswith("表 ") and re.match(r"^表 \d+-\d+", line.strip()):
             caption = line.strip()
+            cap_m = re.match(r"^(表\s*\d+-\d+)", caption)
+            cap_key = cap_m.group(1) if cap_m else caption
+            tov = overrides.get("tables", {}).get(cap_key, {})
             j = i + 1
             while j < n and not lines[j].strip():
                 j += 1
             if j < n and lines[j].lstrip().startswith("|"):
-                add_caption(doc, caption, keep_next=True)
+                add_caption(
+                    doc,
+                    caption,
+                    keep_next=True,
+                    page_break_before=tov.get("page_break_before", False),
+                )
                 rows = []
                 while j < n and lines[j].lstrip().startswith("|"):
                     raw = lines[j].strip().strip("|")
@@ -760,7 +876,7 @@ def build_docx(md_path, out_path):
                         rows.append(cells)
                     j += 1
                 if rows:
-                    three_line_table(doc, rows)
+                    build_table(doc, rows, caption_key=cap_key, overrides=overrides)
                 i = j
                 continue
             add_caption(doc, caption)
@@ -787,36 +903,42 @@ def build_docx(md_path, out_path):
                     rows.append(cells)
                 j += 1
             if rows:
-                three_line_table(doc, rows)
+                build_table(doc, rows, overrides=overrides)
             i = j
             continue
 
         p = doc.add_paragraph()
         text = line.strip()
         if re.match(r"^\[\d+\]", text):
-            p.paragraph_format.left_indent = Cm(0.65)
-            p.paragraph_format.first_line_indent = Cm(-0.65)
-            p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-            p.paragraph_format.line_spacing = Pt(23.5)
-            p.paragraph_format.space_before = Pt(0)
-            p.paragraph_format.space_after = Pt(0)
-            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            pf = p.paragraph_format
+            pf.left_indent = Cm(0.65)
+            pf.first_line_indent = Cm(-0.65)
+            pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+            pf.line_spacing = Pt(22)
+            pf.space_before = Pt(0)
+            pf.space_after = Pt(0)
+            # 左对齐防止长 DOI 导致第一行汉字被两端对齐拉得稀疏难看
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
             add_inline(p, text, size=10.5)
             i += 1
             continue
+
+        # 兼容 Markdown 加粗标签（如 **关键词**：）
+        clean_head = re.sub(r"^\*\*(摘要|关键词|Abstract|Key Words)\*\*", r"\1", text)
         label_specs = [
-            ("摘要：", 12, False, HEI),
-            ("关键词：", 12, False, HEI),
-            ("Abstract:", 12, True, "Times New Roman"),
-            ("Key Words:", 12, True, "Times New Roman"),
+            ("摘要：", 12, False, HEI, 0),
+            ("关键词：", 12, False, HEI, 14),
+            ("Abstract:", 12, True, TNR, 0),
+            ("Key Words:", 12, True, TNR, 14),
         ]
         matched = False
-        for label, size, bold, font in label_specs:
-            if text.startswith(label):
+        for label, size, bold, font, sp_before in label_specs:
+            if clean_head.startswith(label):
+                if sp_before:
+                    p.paragraph_format.space_before = Pt(sp_before)
                 r1 = p.add_run(label)
-                set_font(r1, font, size)
-                r1.font.bold = bold
-                rest = text[len(label):]
+                set_font(r1, font, size, bold=bold)
+                rest = clean_head[len(label):]
                 if rest.startswith(" "):
                     rest = rest[1:]
                     r1.text = label + " "
