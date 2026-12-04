@@ -106,7 +106,7 @@ def extract_page_info(page):
         if r.y0 < 85 and r.width > 200:
             hdr_lines.append((round(r.x0, 2), round(r.y0, 2), round(r.x1, 2), round(r.height, 2)))
             continue
-        if 85 <= r.y0 <= 765:
+        if 76 <= r.y0 <= 765:
             if r.width > 30 and r.height < 3:
                 h_lines.append((round(r.x0, 2), round(r.y0, 2), round(r.x1, 2), round(r.y1, 2)))
             elif r.height > 12 and r.width < 3:
@@ -283,37 +283,64 @@ def audit(pdf_path, spec_path):
                 if re.match(r"^(\d+(?:\.\d+)+\s*\S|（[一二三四五六七八九十]）|表\s*\d+-\d+)", last["text"]):
                     add_issue(pno, "orphan_heading", f"页尾孤标题/表题: '{last['text'][:28]}' @ y={last['y0']:.1f}", "ERR")
 
-        # 3.6 图题表题字重检查（仅限正文区且为居中独立题注）
+        # 3.6 图题/表题/代码标题字重与居中检查（先按同 y 合并被拆段的题注）
+        if body_start_pdf and pno >= body_start_pdf:
+            by_y_cap = collections.defaultdict(list)
+            for r in body:
+                by_y_cap[round(r["y0"] / 2.0) * 2].append(r)
+            for _, grp in sorted(by_y_cap.items()):
+                grp.sort(key=lambda x: x["x0"])
+                full_t = "".join(x["text"] for x in grp).strip()
+                gx0 = min(x["x0"] for x in grp)
+                gx1 = max(x["x1"] for x in grp)
+                rcx = (gx0 + gx1) / 2.0
+                all_fonts = [f for x in grp for f in x["fonts"]]
+                is_cap_like = re.match(r"^(图|表|代码)\s*\d+-\d+\s*\S", full_t) and not full_t.endswith(("。", "；", "，")) and len(full_t) <= 60
+                if is_cap_like:
+                    if abs(rcx - center_x) > 20:
+                        add_issue(pno, "caption_not_centered", f"题注未居中: '{full_t[:26]}' cx={rcx:.1f}", "ERR")
+                    else:
+                        has_bold = any(("Bold" in ft or (fl & 16)) for ft, _, fl in all_fonts)
+                        if not has_bold:
+                            add_issue(pno, "caption_not_bold", f"题注未加粗: '{full_t[:26]}'", "WARN")
+
+        # 3.6b 代码块外框线检查（对齐 REF P50：代码块应位于 85.1~524.5 单线框内）
+        if body_start_pdf and pno >= body_start_pdf:
+            code_lines = [r for r in body if any("Italic" in f[0] for f in r["fonts"])]
+            if len(code_lines) >= 2:
+                has_box_l = any(abs(vl[0] - 85.1) < 3.0 for vl in info["v_lines"])
+                has_box_r = any(abs(vl[0] - 524.5) < 3.0 for vl in info["v_lines"])
+                if not (has_box_l and has_box_r):
+                    add_issue(pno, "code_missing_box", "代码块缺少四边单线外框（REF P50 规范）", "ERR")
+
+        # 3.6c 标题编号字体检查（对齐 REF：H1/H2/H3 编号数字应为 SimHei 黑体）
         if body_start_pdf and pno >= body_start_pdf:
             for r in body:
-                rcx = (r["x0"] + r["x1"]) / 2.0
-                if abs(rcx - center_x) < 20 and re.match(r"^(图|表)\s*\d+-\d+\s+\S", r["text"]) and not r["text"].endswith(("。", "；", "，")):
-                    has_bold = any(("Bold" in ft or (fl & 16)) for ft, _, fl in r["fonts"])
-                    if not has_bold:
-                        add_issue(pno, "caption_not_bold", f"图/表题未加粗: '{r['text'][:24]}'", "WARN")
+                if re.match(r"^\d+(?:\.\d+){0,2}\s+\S", r["text"]) and any("SimHei" in f[0] for f in r["fonts"]):
+                    first_ft = r["fonts"][0][0]
+                    if "SimHei" not in first_ft:
+                        add_issue(pno, "heading_num_font", f"标题编号非黑体({first_ft}): '{r['text'][:24]}'", "WARN")
 
-        # 3.7 跨页表格表头重复检查 & 碎表头检查
-        if body_start_pdf and pno >= body_start_pdf and info["h_lines"]:
-            # 页顶有横线且紧贴正文顶（y0 < 120）
-            top_h = [hl for hl in info["h_lines"] if hl[1] < 120]
+        # 3.7 跨页表格表头重复检查 & 表格外竖线检查（排除 1x1 代码框：仅含左右两条 85.1/524.5 竖线且内含斜体代码）
+        code_lines_all = [r for r in body if any("Italic" in f[0] for f in r["fonts"])]
+        non_code_v = [vl for vl in info["v_lines"] if not (len(code_lines_all) >= 2 and (abs(vl[0] - 85.1) < 3.0 or abs(vl[0] - 524.5) < 3.0))]
+        non_code_h = [hl for hl in info["h_lines"] if not (len(code_lines_all) >= 2 and abs(hl[0] - 85.1) < 3.0 and abs(hl[2] - 524.5) < 3.0)]
+        if body_start_pdf and pno >= body_start_pdf and non_code_h:
+            top_h = [hl for hl in non_code_h if hl[1] < 120]
             if top_h and body:
-                top_txt = " ".join(r["text"] for r in body[:3] if r["y0"] < top_h[0][1] + 28)
-                # 顶部是表格延续（上方没有“表 X-Y”标题）
                 above_tbl_cap = [r for r in body if r["y1"] <= top_h[0][1] + 5 and re.match(r"^表\s*\d+-\d+", r["text"])]
                 if not above_tbl_cap and body[0]["y0"] >= top_h[0][1] - 4:
-                    # 判定首行是否像表头（包含常见表头关键词）
                     header_kws = ("字段名称", "字段名", "数据类型", "编号", "用例", "模块", "接口", "路径", "角色", "状态", "类别", "项目", "指标", "说明", "表名", "错误码", "触发", "参数", "维度", "场景", "步骤", "名称", "功能")
                     first_row_lines = [r["text"] for r in body if r["y0"] < top_h[0][1] + 26]
                     first_row_str = " ".join(first_row_lines)
                     if not any(kw in first_row_str for kw in header_kws):
                         add_issue(pno, "split_table_no_header", f"跨页表格缺少重复表头，首行='{first_row_str[:30]}'", "ERR")
 
-            # 检查表格是否仍有左右外竖线（应按参考论文无外竖线）
-            if info["v_lines"]:
-                min_hx = min(hl[0] for hl in info["h_lines"])
-                max_hx = max(hl[2] for hl in info["h_lines"])
-                outer_l = any(abs(vl[0] - min_hx) < 2.0 for vl in info["v_lines"])
-                outer_r = any(abs(vl[0] - max_hx) < 2.0 for vl in info["v_lines"])
+            if non_code_v:
+                min_hx = min(hl[0] for hl in non_code_h)
+                max_hx = max(hl[2] for hl in non_code_h)
+                outer_l = any(abs(vl[0] - min_hx) < 2.0 for vl in non_code_v)
+                outer_r = any(abs(vl[0] - max_hx) < 2.0 for vl in non_code_v)
                 if outer_l or outer_r:
                     add_issue(pno, "table_outer_vborder", "表格含左右外竖线（参考论文无左右外边框）", "WARN")
 
@@ -330,7 +357,7 @@ def audit(pdf_path, spec_path):
                     nxt_detail = f"下页首图为 {(im0[2]-im0[0])*PT_TO_CM:.1f}x{(im0[3]-im0[1])*PT_TO_CM:.1f}cm"
                 elif nxt_first:
                     nxt_detail = f"下页首行='{nxt_first[:22]}'"
-            is_ch_end = bool(re.match(r"^([1-7](?:\s|[^\d\.])|参考文献|致\s*谢)", nxt_first)) or pno == total
+            is_ch_end = bool(re.match(r"^([1-7](?:$|\s|[^\d\.])|参考文献|致\s*谢)", nxt_first)) or pno == total
             if not is_ch_end:
                 avail_cm = (safe_bottom - max_y) * PT_TO_CM
                 add_issue(

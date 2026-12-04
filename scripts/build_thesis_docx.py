@@ -60,7 +60,7 @@ def set_font(run, name=SONG, size=12, bold=False, color=None, ascii_font=None):
     if rfonts is None:
         rfonts = OxmlElement("w:rFonts")
         rpr.append(rfonts)
-    af = ascii_font or (TNR if name in (SONG, HEI, "楷体", "等线") else name)
+    af = ascii_font or (TNR if name in (SONG, "楷体", "等线") else name)
     rfonts.set(qn("w:eastAsia"), name)
     rfonts.set(qn("w:ascii"), af)
     rfonts.set(qn("w:hAnsi"), af)
@@ -90,8 +90,8 @@ def style_heading(doc, name, size, align, before, after, bold=False):
     st.font.bold = bold
     st.font.color.rgb = RGBColor(0, 0, 0)
     st.element.rPr.rFonts.set(qn("w:eastAsia"), HEI)
-    st.element.rPr.rFonts.set(qn("w:ascii"), TNR)
-    st.element.rPr.rFonts.set(qn("w:hAnsi"), TNR)
+    st.element.rPr.rFonts.set(qn("w:ascii"), HEI)
+    st.element.rPr.rFonts.set(qn("w:hAnsi"), HEI)
     pf = st.paragraph_format
     pf.alignment = align
     pf.space_before = Pt(before)
@@ -117,7 +117,7 @@ def ensure_toc_styles(doc):
             '<w:pPr><w:spacing w:before="0" w:after="0" w:line="400" w:lineRule="exact"/>'
             '<w:ind w:left="%d" w:firstLine="0"/>'
             '</w:pPr>'
-            '<w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="黑体"/>'
+            '<w:rPr><w:rFonts w:ascii="黑体" w:hAnsi="黑体" w:eastAsia="黑体"/>'
             '<w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>'
             '</w:style>'
         ) % (nsdecls("w"), sid, name, [0, 442, 878][level - 1])
@@ -382,21 +382,76 @@ def add_caption(doc, text, keep_next=False, space_before=None, space_after=None,
 
 
 def add_code(doc, lines):
+    """按参考论文 P50 样式渲染代码块：15.5cm 满版心单细线矩形框，内部斜体 TNR 10.5pt、20pt 行距。"""
+    table = doc.add_table(rows=1, cols=1)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
+    tbl = table._tbl
+    tblPr = tbl.tblPr
+
+    total_twips = int(Cm(15.5).twips)
+    tblW = tblPr.find(qn("w:tblW"))
+    if tblW is None:
+        tblW = OxmlElement("w:tblW")
+        tblPr.insert(0, tblW)
+    tblW.set(qn("w:w"), str(total_twips))
+    tblW.set(qn("w:type"), "dxa")
+
+    layout = tblPr.find(qn("w:tblLayout"))
+    if layout is None:
+        layout = OxmlElement("w:tblLayout")
+        tblPr.append(layout)
+    layout.set(qn("w:type"), "fixed")
+
+    # 内边距对齐 REF P50：左框 85.1 -> 文字 90.7（约 5.6pt ≈ 112 dxa）
+    margins = OxmlElement("w:tblCellMar")
+    for side, val in (("top", "80"), ("bottom", "80"), ("left", "112"), ("right", "112")):
+        el = OxmlElement("w:" + side)
+        el.set(qn("w:w"), val)
+        el.set(qn("w:type"), "dxa")
+        margins.append(el)
+    tblPr.append(margins)
+
+    borders = OxmlElement("w:tblBorders")
+    for edge in ("top", "bottom", "left", "right"):
+        el = OxmlElement(f"w:{edge}")
+        el.set(qn("w:val"), "single")
+        el.set(qn("w:sz"), "4")
+        el.set(qn("w:color"), "000000")
+        borders.append(el)
+    tblPr.append(borders)
+
+    grid = tbl.find(qn("w:tblGrid"))
+    if grid is not None:
+        for col in grid.findall(qn("w:gridCol")):
+            col.set(qn("w:w"), str(total_twips))
+
+    cell = table.cell(0, 0)
+    cell.width = Cm(15.5)
+    cell.text = ""
+
     for idx, line in enumerate(lines):
-        p = doc.add_paragraph()
+        p = cell.paragraphs[0] if idx == 0 else cell.add_paragraph()
         pf = p.paragraph_format
         pf.first_line_indent = Pt(0)
-        pf.left_indent = Pt(5.6)
+        pf.left_indent = Pt(0)
         pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
         pf.line_spacing = Pt(20)
-        pf.space_before = Pt(2 if idx == 0 else 0)
-        pf.space_after = Pt(2 if idx == len(lines) - 1 else 0)
+        pf.space_before = Pt(0)
+        pf.space_after = Pt(0)
         pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        if idx < min(2, len(lines) - 1):
-            pf.keep_with_next = True
         run = p.add_run(line if line else " ")
         set_font(run, TNR, 10.5, ascii_font=TNR)
         run.font.italic = True
+
+    # 框后留少量呼吸间距，避免紧贴下段正文
+    spacer = doc.add_paragraph()
+    spf = spacer.paragraph_format
+    spf.first_line_indent = Pt(0)
+    spf.space_before = Pt(0)
+    spf.space_after = Pt(0)
+    spf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+    spf.line_spacing = Pt(6)
 
 
 def add_image(doc, path, width_cm=15.0, overrides=None):
@@ -639,7 +694,7 @@ def build_docx(md_path, out_path):
         "本人郑重声明：所呈交的毕业论文（设计），是本人在导师的指导下，独立进行研究工作所取得的成果。除文中已经注明引用的内容外，本论文（设计）不包含任何其他个人或集体已经发表或撰写过的作品成果。对本文的研究做出重要贡献的个人和集体，均已在文中以明确方式标明。本人完全意识到本声明的法律结果由本人承担。"
     )
 
-    for _ in range(8):
+    for _ in range(9):
         doc.add_paragraph()
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -656,14 +711,14 @@ def build_docx(md_path, out_path):
         p.paragraph_format.tab_stops.add_tab_stop(pos)
     add_inline(p, "日期：\t年\t月\t日", size=14, font="等线")
 
-    # P3：版权使用授权书
+    # P3：版权使用授权书（精确对齐参考论文 P3：无下划线、精确制表位与 y 坐标）
     doc.add_page_break()
     sp = doc.add_paragraph()
     sp.paragraph_format.first_line_indent = Pt(0)
     sp.paragraph_format.space_before = Pt(0)
     sp.paragraph_format.space_after = Pt(0)
     sp.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-    sp.paragraph_format.line_spacing = Pt(80)
+    sp.paragraph_format.line_spacing = Pt(82)
 
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -686,18 +741,21 @@ def build_docx(md_path, out_path):
         gap_before=52,
     )
 
-    for _ in range(4):
+    for _ in range(5):
         doc.add_paragraph()
     p = doc.add_paragraph()
     p.paragraph_format.first_line_indent = Pt(0)
-    p.paragraph_format.tab_stops.add_tab_stop(Cm(7.8))
-    add_inline(p, "作者签名：____________\t指导教师签名：____________", size=14, font="等线")
+    p.paragraph_format.space_before = Pt(10)
+    p.paragraph_format.tab_stops.add_tab_stop(Cm(10.13))
+    add_inline(p, "作者签名：\t指导教师签名：", size=14, font="等线")
     for _ in range(2):
         doc.add_paragraph()
     p = doc.add_paragraph()
     p.paragraph_format.first_line_indent = Pt(0)
-    p.paragraph_format.tab_stops.add_tab_stop(Cm(7.8))
-    add_inline(p, "日期：    年  月  日\t日期：    年  月  日", size=14, font="等线")
+    p.paragraph_format.space_before = Pt(6)
+    for pos in (Cm(2.47), Cm(3.71), Cm(4.95), Cm(9.15), Cm(11.61), Cm(12.85), Cm(14.09)):
+        p.paragraph_format.tab_stops.add_tab_stop(pos)
+    add_inline(p, "日期：\t年\t月\t日\t日期：\t年\t月\t日", size=14, font="等线")
 
     # ---- 正文 Markdown ----
     with open(md_path, encoding="utf-8") as fp:
@@ -863,7 +921,7 @@ def build_docx(md_path, out_path):
             sline.startswith("图 ")
             and re.match(r"^图 \d+-\d+\s+\S", sline)
             and not sline.endswith(("。", "；", "，", "："))
-            and len(sline) <= 40
+            and len(sline) <= 60
         ):
             add_caption(doc, sline, keep_next=False)
             i += 1
@@ -873,7 +931,7 @@ def build_docx(md_path, out_path):
             sline.startswith("表 ")
             and re.match(r"^表 \d+-\d+\s+\S", sline)
             and not sline.endswith(("。", "；", "，", "："))
-            and len(sline) <= 40
+            and len(sline) <= 60
         ):
             caption = sline
             cap_m = re.match(r"^(表\s*\d+-\d+)", caption)
@@ -901,6 +959,17 @@ def build_docx(md_path, out_path):
                 i = j
                 continue
             add_caption(doc, caption)
+            i += 1
+            continue
+
+        if (
+            sline.startswith("代码 ")
+            and re.match(r"^代码 \d+-\d+\s+\S", sline)
+            and not sline.endswith(("。", "；", "，", "："))
+            and len(sline) <= 60
+        ):
+            # 参考论文 P49：代码标题居中、五号（10.5pt）全行加粗，与下方代码框绑定
+            add_caption(doc, sline, keep_next=True, space_before=6.0, space_after=3.0)
             i += 1
             continue
 
