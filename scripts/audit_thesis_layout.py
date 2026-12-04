@@ -304,7 +304,7 @@ def audit(pdf_path, spec_path):
                         if not has_bold:
                             add_issue(pno, "caption_not_bold", f"题注未加粗: '{full_t[:26]}'", "WARN")
 
-        # 3.6b 代码块外框线检查（对齐 REF P50：代码块应位于 85.1~524.5 单线框内）
+        # 3.6b 代码块外框线 & 代码行贴右框检查（对齐 REF P50）
         if body_start_pdf and pno >= body_start_pdf:
             code_lines = [r for r in body if any("Italic" in f[0] for f in r["fonts"])]
             if len(code_lines) >= 2:
@@ -312,6 +312,17 @@ def audit(pdf_path, spec_path):
                 has_box_r = any(abs(vl[0] - 524.5) < 3.0 for vl in info["v_lines"])
                 if not (has_box_l and has_box_r):
                     add_issue(pno, "code_missing_box", "代码块缺少四边单线外框（REF P50 规范）", "ERR")
+                for cl in code_lines:
+                    if cl["x1"] > 515.0:
+                        add_issue(pno, "code_line_near_right", f"代码行贴近右框 x1={cl['x1']:.1f}pt: '{cl['text'][:24]}'", "WARN")
+
+        # 3.6d 单元格单字/单字母孤行折行检查
+        if body_start_pdf and pno >= body_start_pdf:
+            for r in body:
+                sz0 = r["fonts"][0][1]
+                if 9.0 <= sz0 <= 10.8 and len(r["text"]) == 1 and re.match(r"^[a-zA-Z\u4e00-\u9fa5]$", r["text"]):
+                    if r["text"] not in ("是", "否", "无", "表", "图"):
+                        add_issue(pno, "cell_1char_wrap", f"单元格单字折行 '{r['text']}' @ x={r['x0']:.0f},y={r['y0']:.0f}", "WARN")
 
         # 3.6c 标题编号字体检查（对齐 REF：H1/H2/H3 编号数字应为 SimHei 黑体）
         if body_start_pdf and pno >= body_start_pdf:
@@ -364,6 +375,13 @@ def audit(pdf_path, spec_path):
                     pno,
                     "large_blank",
                     f"非章末大留白 max_y={max_y:.0f}pt (剩余 {avail_cm:.1f}cm), {nxt_detail}",
+                    "WARN",
+                )
+            elif is_ch_end and pno < total and max_y < 240:
+                add_issue(
+                    pno,
+                    "chapter_tiny_tail",
+                    f"章末极短孤尾页 max_y={max_y:.0f}pt (仅1-5行，剩余 {(safe_bottom - max_y)*PT_TO_CM:.1f}cm)",
                     "WARN",
                 )
 

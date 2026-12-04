@@ -241,35 +241,142 @@ def set_cell_borders(cell, **edges):
         tcB.append(el)
 
 
+def estimate_char_pt(ch: str, font_size: float) -> float:
+    code = ord(ch)
+    if code > 127:
+        return font_size * 1.01
+    if ch.isupper():
+        return font_size * 0.67
+    if ch.isdigit():
+        return font_size * 0.52
+    if ch in "mwMW@%":
+        return font_size * 0.72
+    if ch in "ilI1.,;:!'|()[]{} ":
+        return font_size * 0.36
+    return font_size * 0.51
+
+
+def simulate_cell_wrap(text: str, col_cm: float, font_size: float) -> tuple:
+    """模拟单元格折行，返回 (行数, 尾行字符数, 是否单字/单字母孤行折行)。"""
+    clean = re.sub(r"<sup>.*?</sup>|\*\*|`", "", text).strip()
+    if not clean:
+        return 1, 0, False
+    # 单元格有效排版宽：扣去左右内边距 150 dxa (7.5pt) 与 2.5pt 渲染安全余量
+    eff_pt = max(18.0, col_cm * 72.0 / 2.54 - 10.0)
+    lines = []
+    cur = ""
+    cur_w = 0.0
+    for ch in clean:
+        cw = estimate_char_pt(ch, font_size)
+        if cur and cur_w + cw > eff_pt:
+            lines.append(cur)
+            cur = ch
+            cur_w = cw
+        else:
+            cur += ch
+            cur_w += cw
+    if cur:
+        lines.append(cur)
+    if len(lines) <= 1:
+        return 1, len(clean), False
+    tail = lines[-1].strip()
+    is_orphan = len(tail) == 1 or (len(tail) <= 2 and all(ord(c) < 128 for c in tail))
+    return len(lines), len(tail), is_orphan
+
+
+def compute_optimal_col_widths(rows, total_cm: float, font_size: float):
+    """基于真实字符渲染宽度模拟与坐标下降求解最优列宽，系统消除单字/单字母孤行折行。"""
+    cols = len(rows[0])
+    # 每列估算最大单行宽与平均宽
+    max_ws = []
+    p90_ws = []
+    for c in range(cols):
+        ws = []
+        for r in rows:
+            s = re.sub(r"<sup>.*?</sup>|\*\*|`", "", r[c] if c < len(r) else "").strip()
+            w_cm = (sum(estimate_char_pt(ch, font_size) for ch in s) + 11.5) * 2.54 / 72.0
+            ws.append(max(1.35, w_cm))
+        ws.sort()
+        max_ws.append(ws[-1])
+        p90_ws.append(ws[int((len(ws) - 1) * 0.85)])
+
+    # 初始宽度按 p90 比例分配，并满足表头最小单行宽
+    head_mins = []
+    for c in range(cols):
+        hs = re.sub(r"<sup>.*?</sup>|\*\*|`", "", rows[0][c]).strip()
+        head_mins.append(max(1.45, (sum(estimate_char_pt(ch, font_size) for ch in hs) + 12.0) * 2.54 / 72.0))
+
+    raw = [max(head_mins[c], p90_ws[c] ** 0.82) for c in range(cols)]
+    scale = total_cm / sum(raw)
+    widths = [max(1.35, w * scale) for w in raw]
+    # 归一化总宽
+    s = sum(widths)
+    widths = [w * total_cm / s for w in widths]
+
+    def col_penalty(c_idx, w_cm):
+        pen = 0.0
+        for ri, r in enumerate(rows):
+            txt = r[c_idx] if c_idx < len(r) else ""
+            n_lines, tail_len, is_orphan = simulate_cell_wrap(txt, w_cm, font_size)
+            if ri == 0 and n_lines > 1:
+                pen += 90.0 * (n_lines - 1)
+            elif is_orphan:
+                pen += 120.0
+            pen += 2.5 * (n_lines - 1)
+        return pen
+
+    def total_penalty(ws):
+        return sum(col_penalty(c, ws[c]) for c in range(cols))
+
+    best_w = list(widths)
+    best_p = total_penalty(best_w)
+
+    # 坐标下降：每次把宽裕列的空间按小步长挪给惩罚最高的列
+    for step in (0.35, 0.20, 0.12):
+        improved = True
+        rounds = 0
+        while improved and rounds < 30:
+            improved = False
+            rounds += 1
+            for src in range(cols):
+                if best_w[src] - step < max(1.35, head_mins[src] * 0.92):
+                    continue
+                for dst in range(cols):
+                    if src == dst:
+                        continue
+                    cand = list(best_w)
+                    cand[src] -= step
+                    cand[dst] += step
+                    cp = total_penalty(cand)
+                    if cp < best_p - 0.5:
+                        best_w = cand
+                        best_p = cp
+                        improved = True
+    return [round(w, 2) for w in best_w]
+
+
 def build_table(doc, rows, caption_key="", overrides=None):
-    """按参考论文样式建表：开放式无左右外框线、垂直居中、跨页重复表头。"""
+    """按参考论文样式建表：开放式无左右外框线、垂直居中、跨页重复表头、自动防单字折行。"""
     ov = (overrides or {}).get("tables", {}).get(caption_key, {})
     cols = len(rows[0])
     head = [c.strip() for c in rows[0]]
-    total_cm = ov.get("width_cm", 14.8)
+    font_size = ov.get("font_size_pt", 10.5)
+    total_cm = ov.get("width_cm", 15.0)
 
     if "col_widths_cm" in ov and len(ov["col_widths_cm"]) == cols:
         widths = list(ov["col_widths_cm"])
         total_cm = sum(widths)
     elif head[:3] in (["字段名称", "数据类型", "是否为主键"], ["字段名", "数据类型", "主键"]) and cols == 5:
-        # 5列数据库表：确保“是否为主键/是否可为空/BIGINT UNSIGNED”全单行显示
-        widths = [3.50, 3.45, 2.25, 2.25, 3.55]
+        # 5列数据库表：4.15cm 首列容纳 22 字符长字段名不拆单字母，2.25cm 保障表头单行
+        widths = [4.15, 2.95, 2.25, 2.25, 3.60]
         total_cm = sum(widths)
     elif head == ["接口", "方法", "路径", "说明", "请求参数", "响应数据"] and cols == 6:
-        # 第5章6列接口表：确保 PATCH 与四字接口名不拆行
-        widths = [2.05, 1.55, 3.35, 2.35, 3.10, 2.40]
+        # 第5章6列接口表：先基于黄金初值再用求解器针对本表内容消除单字折行
+        widths = compute_optimal_col_widths(rows, 15.0, font_size)
         total_cm = sum(widths)
     else:
-        lens = []
-        for c in range(cols):
-            longest = max((len(r[c]) if c < len(r) else 0) for r in rows)
-            lens.append(max(longest, 3) ** 0.72)
-        total = sum(lens)
-        widths = [max(1.5, total_cm * v / total) for v in lens]
-        scale = total_cm / sum(widths)
-        widths = [w * scale for w in widths]
-
-    font_size = ov.get("font_size_pt", 10.5)
+        widths = compute_optimal_col_widths(rows, total_cm, font_size)
+        total_cm = sum(widths)
     line_sp = ov.get("line_spacing_pt", 15.5)
     # 默认仅短表（<=8行且无显式关闭）整表不跨页；长表允许自然跨页并重复表头
     keep_together = ov.get("keep_together", len(rows) <= 8)
@@ -430,6 +537,12 @@ def add_code(doc, lines):
     cell.width = Cm(15.5)
     cell.text = ""
 
+    # 按最长行估算宽度防贴右框（15.5cm = 439.4pt，扣左右边距 11.2pt 余 428pt，留 22pt 呼吸空间 => 406pt）
+    code_sz = 10.5
+    max_line_pt = max((sum(estimate_char_pt(ch, 10.5) for ch in ln) for ln in lines), default=0.0)
+    if max_line_pt > 406.0:
+        code_sz = max(9.2, round(10.5 * 402.0 / max_line_pt, 1))
+
     for idx, line in enumerate(lines):
         p = cell.paragraphs[0] if idx == 0 else cell.add_paragraph()
         pf = p.paragraph_format
@@ -441,7 +554,7 @@ def add_code(doc, lines):
         pf.space_after = Pt(0)
         pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
         run = p.add_run(line if line else " ")
-        set_font(run, TNR, 10.5, ascii_font=TNR)
+        set_font(run, TNR, code_sz, ascii_font=TNR)
         run.font.italic = True
 
     # 框后留少量呼吸间距，避免紧贴下段正文
@@ -493,10 +606,10 @@ def build_docx(md_path, out_path):
     doc = Document()
     body_style(doc)
     ensure_toc_styles(doc)
-    style_heading(doc, "Heading 1", 18, WD_ALIGN_PARAGRAPH.LEFT, 11, 4, bold=False)
-    style_heading(doc, "Heading 2", 14, WD_ALIGN_PARAGRAPH.LEFT, 6, 3, bold=False)
-    style_heading(doc, "Heading 3", 12, WD_ALIGN_PARAGRAPH.LEFT, 4, 2, bold=False)
-    style_heading(doc, "Heading 4", 12, WD_ALIGN_PARAGRAPH.LEFT, 3, 2, bold=True)
+    style_heading(doc, "Heading 1", 18, WD_ALIGN_PARAGRAPH.LEFT, 10, 8, bold=False)
+    style_heading(doc, "Heading 2", 14, WD_ALIGN_PARAGRAPH.LEFT, 10, 6, bold=False)
+    style_heading(doc, "Heading 3", 12, WD_ALIGN_PARAGRAPH.LEFT, 8, 5, bold=False)
+    style_heading(doc, "Heading 4", 12, WD_ALIGN_PARAGRAPH.LEFT, 4, 3, bold=True)
 
     sec = doc.sections[0]
     set_section_margins(sec, top=2.9, bottom=2.5, left=3.0, right=2.5)
@@ -847,7 +960,9 @@ def build_docx(md_path, out_path):
             if top_offset:
                 h.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
                 h.paragraph_format.line_spacing = Pt(25.5)
-            add_inline(h, title, size=18, font=HEI)
+            # 编号与标题文本之间统一为 2 个半角空格（对齐 REF 实测）
+            fmt_title = re.sub(r"^(\d+(?:\.\d+)*)\s+", r"\1  ", title)
+            add_inline(h, fmt_title, size=18, font=HEI)
             i += 1
             continue
 
@@ -859,7 +974,8 @@ def build_docx(md_path, out_path):
                 h.paragraph_format.page_break_before = True
             if "space_before_pt" in hov:
                 h.paragraph_format.space_before = Pt(hov["space_before_pt"])
-            add_inline(h, title, size=14, font=HEI)
+            fmt_title = re.sub(r"^(\d+(?:\.\d+)*)\s+", r"\1  ", title)
+            add_inline(h, fmt_title, size=14, font=HEI)
             i += 1
             continue
 
@@ -871,7 +987,8 @@ def build_docx(md_path, out_path):
                 h.paragraph_format.page_break_before = True
             if "space_before_pt" in hov:
                 h.paragraph_format.space_before = Pt(hov["space_before_pt"])
-            add_inline(h, title, size=12, font=HEI)
+            fmt_title = re.sub(r"^(\d+(?:\.\d+)*)\s+", r"\1  ", title)
+            add_inline(h, fmt_title, size=12, font=HEI)
             i += 1
             continue
 

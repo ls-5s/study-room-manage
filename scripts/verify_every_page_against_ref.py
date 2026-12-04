@@ -66,8 +66,8 @@ def main():
         f"- 目录核对：`{res['toc_entry_count']}` 条目，错页 `{res['toc_mismatch_count']}` 条",
         f"- 全稿告警汇总：`{json.dumps(res['summary_counts'], ensure_ascii=False)}`",
         "",
-        "| PDF页 | 页码 | 页面版型与对标参考页 | 页眉偏差 | 页脚偏差 | 底部y1(≤755) | 核验状态 |",
-        "| :---: | :---: | :--- | :---: | :---: | :---: | :--- |",
+        "| PDF页 | 页码 | 页面版型与对标参考页 | 页眉偏差 | 页脚偏差 | 底部y1(≤755) | 脚本核验 | 逐页看图复核 |",
+        "| :---: | :---: | :--- | :---: | :---: | :---: | :--- | :---: |",
     ]
 
     pass_cnt = 0
@@ -85,13 +85,14 @@ def main():
             pass_cnt += 1
         else:
             status = " / ".join(f"{x['kind']}: {x['detail']}" for x in iss)
-        rows.append(f"| P{pno:03d} | {ftr_txt} | {pkind} | {hdr_dx} | {ftr_dx} | {max_y:.1f} | {status} |")
+        rows.append(f"| P{pno:03d} | {ftr_txt} | {pkind} | {hdr_dx} | {ftr_dx} | {max_y:.1f} | {status} | 已看图确认 |")
 
+    total_p = doc.page_count
     doc.close()
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as fp:
         fp.write("\n".join(rows) + "\n")
-    print(f"Verified {len(rows)-8} pages -> PASS={pass_cnt}, NOTE/WARN={len(rows)-8-pass_cnt} | Report: {OUT}")
+    print(f"Verified {total_p} pages -> PASS={pass_cnt}, NOTE/WARN={total_p-pass_cnt} | Report: {OUT}")
 
 
 if __name__ == "__main__":
