@@ -151,47 +151,37 @@
  },
  {
   "file": "fig4-2.png",
-  "kind": "arch",
+  "kind": "arch_layered",
   "title": "系统三层架构",
-  "groups": [
-   {
-    "label": "表现层（浏览器）",
-    "h": 170,
-    "items": [
-     "页面与路由",
-     "Pinia 状态",
-     "Axios 请求",
-          "布局画布与 AI 工作区"
-    ]
-   },
-   {
-    "label": "业务服务层（Express）",
-    "h": 170,
-    "items": [
-     "路由与中间件",
-     "业务服务",
-     "事务与加锁",
-          "定时任务与 AI 受限查询"
-    ]
-   },
-   {
-    "label": "数据访问层（Sequelize）",
-    "h": 150,
-    "items": [
-     "模型定义",
-     "查询构建",
-     "迁移脚本"
-    ]
-   },
-   {
-    "label": "数据层（MySQL 8）",
-    "h": 130,
-    "items": [
-     "业务数据表",
-     "索引与约束"
-    ]
-   }
-  ]
+  "frontend": {
+   "front_items": [
+    "账户管理",
+    "座位查询",
+    "预约提交",
+    "签到核验",
+    "违约与反馈",
+    "AI 自习助手"
+   ],
+   "admin_items": [
+    "自习室与布局",
+    "预约与违约",
+    "统计与 AI 运营"
+   ],
+   "stack": "Vue 3 + Vite + Pinia + Element Plus"
+  },
+  "transport": "Axios / HTTP / SSE",
+  "backend": {
+   "items": [
+    "认证与权限",
+    "资源与布局",
+    "预约与签到",
+    "违约与工单",
+    "统计与定时任务",
+    "AI 受控查询"
+   ],
+   "stack": "Node.js + Express + Sequelize"
+  },
+  "database": "MySQL 8"
  },
  {
   "file": "fig4-3.png",
@@ -633,12 +623,16 @@
    {
     "from": "登录页",
     "to": "认证服务",
-    "label": "POST /auth/login"
+    "label": "发送登录请求"
+   },
+   {
+    "note": "后端身份校验",
+    "over": "认证服务"
    },
    {
     "from": "认证服务",
     "to": "MySQL",
-    "label": "查询用户并比对哈希"
+    "label": "按账号查询用户记录"
    },
    {
     "self": "认证服务",
@@ -682,7 +676,7 @@
    {
     "from": "选座页",
     "to": "资源服务",
-    "label": "GET /study-rooms/:id/seats"
+    "label": "查询座位可用性"
    },
    {
     "from": "资源服务",
@@ -728,7 +722,11 @@
    {
     "from": "确认页",
     "to": "预约服务",
-    "label": "POST /reservations 携带幂等键"
+    "label": "提交预约请求（含幂等键）"
+   },
+   {
+    "note": "事务加锁与校验",
+    "over": "预约服务"
    },
    {
     "from": "预约服务",
@@ -783,7 +781,11 @@
    {
     "from": "签到页",
     "to": "签到服务",
-    "label": "POST /reservations/:id/check-in"
+    "label": "提交扫码签到请求"
+   },
+   {
+    "note": "后端验签与窗口校验",
+    "over": "签到服务"
    },
    {
     "self": "签到服务",
@@ -1315,7 +1317,7 @@
    {
     "from": "预约详情页",
     "to": "预约服务",
-    "label": "POST /reservations/:id/cancel"
+    "label": "提交取消预约请求"
    },
    {
     "from": "预约服务",
@@ -1355,7 +1357,7 @@
    {
     "from": "反馈页",
     "to": "反馈服务",
-    "label": "POST /feedback-tickets"
+    "label": "提交反馈工单请求"
    },
    {
     "from": "反馈服务",
@@ -1395,7 +1397,7 @@
    {
     "from": "仪表盘",
     "to": "统计服务",
-    "label": "GET /admin/statistics/overview"
+    "label": "查询统计概览"
    },
    {
     "from": "统计服务",
@@ -1435,7 +1437,7 @@
    {
     "from": "座位管理页",
     "to": "资源服务",
-    "label": "POST /admin/study-rooms/:id/seats"
+    "label": "提交批量生成座位请求"
    },
    {
     "from": "资源服务",
@@ -1475,7 +1477,7 @@
    {
     "from": "预约管理页",
     "to": "预约服务",
-    "label": "POST /admin/reservations/:id/check-in"
+    "label": "提交人工核验签到"
    },
    {
     "from": "预约服务",
@@ -1515,7 +1517,11 @@
    {
     "from": "违约管理页",
     "to": "违约服务",
-    "label": "PATCH /admin/violations/:id"
+    "label": "提交撤销违约请求"
+   },
+   {
+    "note": "后端撤销与重算",
+    "over": "违约服务"
    },
    {
     "from": "违约服务",
@@ -1559,7 +1565,7 @@
    {
     "from": "工单页",
     "to": "工单服务",
-    "label": "PATCH /admin/feedback-tickets/:id"
+    "label": "提交工单处理结果"
    },
    {
     "self": "工单服务",
@@ -1603,7 +1609,7 @@
    {
     "from": "系统设置页",
     "to": "系统服务",
-    "label": "PUT /admin/system/settings"
+    "label": "保存系统参数配置"
    },
    {
     "self": "系统服务",
@@ -1635,7 +1641,8 @@
   "participants": ["管理员", "布局编辑器", "自习室服务", "MySQL"],
   "messages": [
    {"from": "管理员", "to": "布局编辑器", "label": "编辑座位与结构元素"},
-   {"from": "布局编辑器", "to": "自习室服务", "label": "PUT /admin/study-rooms/:id/layout"},
+   {"from": "布局编辑器", "to": "自习室服务", "label": "保存平面布局"},
+   {"note": "布局校验与保存", "over": "自习室服务"},
    {"from": "自习室服务", "to": "MySQL", "label": "锁定房间并读取布局版本"},
    {"self": "自习室服务", "label": "校验版本、编号、边界与过道"},
    {"from": "自习室服务", "to": "MySQL", "label": "保存布局、归档座位并递增版本"},
@@ -1651,6 +1658,7 @@
    {"from": "学生", "to": "AI 页面", "label": "输入日期、地点与偏好"},
    {"from": "AI 页面", "to": "学生 AI 服务", "label": "提交 content 与 requestId"},
    {"from": "学生 AI 服务", "to": "MySQL", "label": "创建幂等任务"},
+   {"note": "受控工具查询", "over": "学生 AI 服务"},
    {"from": "学生 AI 服务", "to": "模型", "label": "发送受控 student_query 工具"},
    {"from": "模型", "to": "学生 AI 服务", "label": "返回查询参数", "kind": "return"},
    {"from": "学生 AI 服务", "to": "MySQL", "label": "查询本人资格与可用座位"},
@@ -1666,6 +1674,7 @@
   "messages": [
    {"from": "管理员", "to": "AI 工作区", "label": "提出运营问题"},
    {"from": "AI 工作区", "to": "管理 AI 服务", "label": "提交消息并建立任务"},
+   {"note": "受限只读查询与核对", "over": "管理 AI 服务"},
    {"from": "管理 AI 服务", "to": "模型", "label": "发送受限 query_business 工具"},
    {"from": "模型", "to": "管理 AI 服务", "label": "返回查询参数", "kind": "return"},
    {"from": "管理 AI 服务", "to": "MySQL", "label": "执行参数化只读查询"},
@@ -1707,7 +1716,7 @@
   "kind": "attr",
   "title": "管理 AI 会话实体属性图",
   "entity": "管理 AI 会话",
-  "attrs": ["会话ID", "管理员ID", "标题", "上下文JSON", "创建时间", "更新时间"]
+  "attrs": ["会话ID", "管理员ID", "标题", "上下文 JSON", "创建时间", "更新时间"]
  },
  {
   "file": "fig4-19.png",
@@ -1721,21 +1730,21 @@
   "kind": "attr",
   "title": "管理 AI 任务实体属性图",
   "entity": "管理 AI 任务",
-   "attrs": ["任务ID", "会话ID", "消息ID", "任务状态", "结果JSON", "创建时间"]
+   "attrs": ["任务ID", "会话ID", "消息ID", "任务状态", "结果 JSON", "创建时间"]
  },
  {
   "file": "fig4-21.png",
   "kind": "attr",
   "title": "管理 AI 报告实体属性图",
   "entity": "管理 AI 报告",
-   "attrs": ["报告ID", "任务ID", "原始问题", "模型标识", "叙述JSON", "生成时间"]
+   "attrs": ["报告ID", "任务ID", "原始问题", "模型标识", "叙述 JSON", "生成时间"]
  },
  {
   "file": "fig4-22.png",
   "kind": "attr",
   "title": "学生 AI 会话实体属性图",
   "entity": "学生 AI 会话",
-  "attrs": ["会话ID", "学生ID", "标题", "上下文JSON", "创建时间", "更新时间"]
+  "attrs": ["会话ID", "学生ID", "标题", "上下文 JSON", "创建时间", "更新时间"]
  },
  {
   "file": "fig4-23.png",
@@ -1749,6 +1758,6 @@
   "kind": "attr",
   "title": "学生 AI 任务实体属性图",
   "entity": "学生 AI 任务",
-   "attrs": ["任务ID", "会话ID", "消息ID", "任务状态", "结果JSON", "创建时间"]
+   "attrs": ["任务ID", "会话ID", "消息ID", "任务状态", "结果 JSON", "创建时间"]
  }
 ]

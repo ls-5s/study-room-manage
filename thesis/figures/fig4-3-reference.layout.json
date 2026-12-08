@@ -1,219 +1,118 @@
 {
-  "canvas": [5400, 4300],
-  "entity_size": [238, 82],
-  "relation_size": [148, 70],
+  "canvas": [2080, 1340],
+  "entity_size": [188, 76],
+  "relation_size": [134, 62],
   "attribute_size": [166, 58],
+  "font_sizes": {
+    "entity": 35,
+    "relation": 29,
+    "attribute": 28,
+    "cardinality": 27
+  },
   "entities": [
-    {
-      "id": "settings",
-      "label": "系统配置",
-      "x": 450,
-      "y": 600,
-      "attrs": ["配置键*", "配置值", "更新人", "更新时间"],
-      "attr_start": -45
-    },
-    {
-      "id": "run",
-      "label": "统计运行",
-      "x": 1350,
-      "y": 600,
-      "attrs": ["统计日期*", "容量快照时间", "冻结时间", "更新时间"],
-      "attr_start": -45
-    },
-    {
-      "id": "audit",
-      "label": "审计日志",
-      "x": 2250,
-      "y": 600,
-      "attrs": ["日志ID*", "操作人ID", "操作类型", "操作时间"],
-      "attr_start": -45
-    },
-    {
-      "id": "session",
-      "label": "登录会话",
-      "x": 3150,
-      "y": 600,
-      "attrs": ["会话ID*", "用户ID", "过期时间", "撤销时间"],
-      "attr_start": -45
-    },
-    {
-      "id": "report",
-      "label": "管理 AI 报告",
-      "x": 4950,
-      "y": 600,
-      "attrs": ["报告ID*", "任务ID", "原始问题", "生成时间"],
-      "attr_start": -45
-    },
     {
       "id": "room",
       "label": "自习室",
-      "x": 450,
-      "y": 1700,
-      "attrs": ["自习室ID*", "名称", "位置", "状态"],
-      "attr_start": -45
-    },
-    {
-      "id": "metric",
-      "label": "分时段统计",
-      "x": 1350,
-      "y": 1700,
-      "attrs": ["指标ID*", "统计日期", "预约数", "已用座位分钟"],
-      "attr_start": -45
-    },
-    {
-      "id": "user",
-      "label": "用户",
-      "x": 2250,
-      "y": 1700,
-      "attrs": ["用户ID*", "学号", "用户名", "角色"],
-      "attr_start": -45
-    },
-    {
-      "id": "feedback",
-      "label": "反馈工单",
-      "x": 3150,
-      "y": 1700,
-      "attrs": ["工单ID*", "用户ID", "类型", "状态"],
-      "attr_start": -45
-    },
-    {
-      "id": "admin_task",
-      "label": "管理 AI 任务",
-      "x": 4950,
-      "y": 1700,
-      "attrs": ["任务ID*", "消息ID", "任务状态", "创建时间"],
-      "attr_start": -45
+      "x": 340,
+      "y": 320,
+      "attrs": [
+        ["自习室ID*", 125, 225],
+        ["名称", 340, 150],
+        ["位置", 525, 195],
+        ["状态", 125, 345]
+      ]
     },
     {
       "id": "seat",
       "label": "座位",
-      "x": 450,
-      "y": 2800,
-      "attrs": ["座位ID*", "自习室ID", "座位编号", "状态"],
-      "attr_start": -45
-    },
-    {
-      "id": "reservation",
-      "label": "预约",
-      "x": 1350,
-      "y": 2800,
-      "attrs": ["预约ID*", "用户ID", "座位ID", "状态"],
-      "attr_start": -45
-    },
-    {
-      "id": "checkin",
-      "label": "签到",
-      "x": 2250,
-      "y": 2800,
-      "attrs": ["签到ID*", "预约ID", "签到时刻", "签到方式"],
-      "attr_start": -45
-    },
-    {
-      "id": "violation",
-      "label": "违约记录",
-      "x": 3150,
-      "y": 2800,
-      "attrs": ["违约ID*", "用户ID", "预约ID", "违约类型"],
-      "attr_start": -45
-    },
-    {
-      "id": "admin_message",
-      "label": "管理 AI 消息",
-      "x": 4950,
-      "y": 2800,
-      "attrs": ["消息ID*", "会话ID", "内容", "创建时间"],
-      "attr_start": -45
+      "x": 340,
+      "y": 780,
+      "attrs": [
+        ["座位ID*", 125, 715],
+        ["座位编号", 125, 845],
+        ["状态", 340, 945]
+      ]
     },
     {
       "id": "slot",
       "label": "开放时段",
-      "x": 450,
-      "y": 3900,
-      "attrs": ["时段ID*", "时段名称", "开始时间", "结束时间"],
-      "attr_start": -45
+      "x": 850,
+      "y": 320,
+      "attrs": [
+        ["时段ID*", 705, 175],
+        ["时段名称", 885, 145],
+        ["开始时间", 1070, 185],
+        ["结束时间", 1070, 290]
+      ]
     },
     {
-      "id": "status_log",
-      "label": "状态日志",
-      "x": 1350,
-      "y": 3900,
-      "attrs": ["状态日志ID*", "预约ID", "变更后状态", "发生时刻"],
-      "attr_start": -45
+      "id": "reservation",
+      "label": "预约",
+      "x": 850,
+      "y": 780,
+      "attrs": [
+        ["预约ID*", 625, 625],
+        ["预约日期", 615, 930],
+        ["开始时刻", 1075, 930],
+        ["状态", 1135, 685]
+      ]
     },
     {
-      "id": "student_conversation",
-      "label": "学生 AI 会话",
-      "x": 2250,
-      "y": 3900,
-      "attrs": ["会话ID*", "学生ID", "标题", "更新时间"],
-      "attr_start": -45
+      "id": "checkin",
+      "label": "签到",
+      "x": 850,
+      "y": 1155,
+      "attrs": [
+        ["签到ID*", 605, 1155],
+        ["签到时刻", 850, 1280],
+        ["签到方式", 1095, 1155]
+      ]
     },
     {
-      "id": "student_message",
-      "label": "学生 AI 消息",
-      "x": 3150,
-      "y": 3900,
-      "attrs": ["消息ID*", "会话ID", "内容", "创建时间"],
-      "attr_start": -45
+      "id": "user",
+      "label": "用户",
+      "x": 1440,
+      "y": 320,
+      "attrs": [
+        ["用户ID*", 1270, 170],
+        ["学号", 1465, 145],
+        ["用户名", 1650, 195],
+        ["角色", 1245, 375]
+      ]
     },
     {
-      "id": "student_task",
-      "label": "学生 AI 任务",
-      "x": 4050,
-      "y": 3900,
-      "attrs": ["任务ID*", "消息ID", "任务状态", "创建时间"],
-      "attr_start": -45
+      "id": "violation",
+      "label": "违约记录",
+      "x": 1440,
+      "y": 780,
+      "attrs": [
+        ["违约ID*", 1655, 715],
+        ["违约类型", 1655, 845],
+        ["发生时刻", 1440, 945]
+      ]
     },
     {
-      "id": "admin_conversation",
-      "label": "管理 AI 会话",
-      "x": 4950,
-      "y": 3900,
-      "attrs": ["会话ID*", "管理员ID", "标题", "更新时间"],
-      "attr_start": -45
+      "id": "feedback",
+      "label": "反馈工单",
+      "x": 1825,
+      "y": 320,
+      "attrs": [
+        ["工单ID*", 1825, 155],
+        ["类型", 1985, 250],
+        ["状态", 1985, 390],
+        ["内容", 1825, 485]
+      ]
     }
   ],
   "relations": [
-    {"from": "settings", "to": "run", "label": "驱动", "c1": "1", "c2": "N", "x": 900, "y": 600},
-    {"from": "run", "to": "metric", "label": "生成", "c1": "1", "c2": "N", "x": 1350, "y": 1150},
-    {"from": "user", "to": "audit", "label": "操作", "c1": "1", "c2": "N", "x": 2250, "y": 1150},
-    {"from": "user", "to": "session", "label": "持有", "c1": "1", "c2": "N", "x": 2700, "y": 1150},
-    {"from": "room", "to": "seat", "label": "包含", "c1": "1", "c2": "N", "x": 450, "y": 2250},
-    {"from": "room", "to": "metric", "label": "统计", "c1": "1", "c2": "N", "x": 900, "y": 1700},
-    {"from": "room", "to": "reservation", "label": "关联", "c1": "1", "c2": "N", "x": 900, "y": 2250},
-    {"from": "seat", "to": "reservation", "label": "被占", "c1": "1", "c2": "N", "x": 900, "y": 2800},
-    {"from": "slot", "to": "reservation", "label": "约束", "c1": "1", "c2": "N", "x": 900, "y": 3350},
-    {"from": "metric", "to": "slot", "label": "统计", "c1": "1", "c2": "N", "x": 900, "y": 2800},
-    {"from": "user", "to": "reservation", "label": "发起", "c1": "1", "c2": "N", "x": 1800, "y": 2250},
-    {"from": "reservation", "to": "checkin", "label": "签到", "c1": "1", "c2": "0..1", "x": 1800, "y": 2800},
-    {"from": "reservation", "to": "status_log", "label": "记录", "c1": "1", "c2": "N", "x": 1350, "y": 3350},
-    {"from": "reservation", "to": "violation", "label": "产生", "c1": "1", "c2": "0..1", "x": 2250, "y": 3350},
-    {"from": "user", "to": "violation", "label": "累计", "c1": "1", "c2": "N", "x": 2700, "y": 2250},
-    {"from": "user", "to": "feedback", "label": "提交", "c1": "1", "c2": "N", "x": 2700, "y": 1700},
-    {
-      "from": "user",
-      "to": "admin_conversation",
-      "label": "拥有",
-      "c1": "1",
-      "c2": "N",
-      "x": 4500,
-      "y": 2800,
-      "source_via": [[2250, 2250], [4050, 2250], [4500, 2250]]
-    },
-    {"from": "admin_conversation", "to": "admin_message", "label": "包含", "c1": "1", "c2": "N", "x": 4950, "y": 3350},
-    {"from": "admin_message", "to": "admin_task", "label": "对应", "c1": "1", "c2": "1", "x": 4950, "y": 2250},
-    {"from": "admin_task", "to": "report", "label": "生成", "c1": "1", "c2": "0..1", "x": 4950, "y": 1150},
-    {
-      "from": "user",
-      "to": "student_conversation",
-      "label": "拥有",
-      "c1": "1",
-      "c2": "N",
-      "x": 1800,
-      "y": 3500,
-      "source_via": [[1800, 1700], [1800, 3500]]
-    },
-    {"from": "student_conversation", "to": "student_message", "label": "包含", "c1": "1", "c2": "N", "x": 2700, "y": 3900},
-    {"from": "student_message", "to": "student_task", "label": "对应", "c1": "1", "c2": "1", "x": 3600, "y": 3900}
+    {"from": "room", "to": "seat", "label": "包含", "c1": "1", "c2": "N", "x": 340, "y": 550},
+    {"from": "room", "to": "slot", "label": "配置", "c1": "1", "c2": "N", "x": 595, "y": 320},
+    {"from": "seat", "to": "reservation", "label": "被占", "c1": "1", "c2": "N", "x": 595, "y": 780},
+    {"from": "slot", "to": "reservation", "label": "约束", "c1": "1", "c2": "N", "x": 850, "y": 550},
+    {"from": "user", "to": "reservation", "label": "发起", "c1": "1", "c2": "N", "x": 1145, "y": 550},
+    {"from": "reservation", "to": "checkin", "label": "签到", "c1": "1", "c2": "0..1", "x": 850, "y": 968},
+    {"from": "reservation", "to": "violation", "label": "产生", "c1": "1", "c2": "0..1", "x": 1145, "y": 780},
+    {"from": "user", "to": "violation", "label": "累计", "c1": "1", "c2": "N", "x": 1440, "y": 550},
+    {"from": "user", "to": "feedback", "label": "提交", "c1": "1", "c2": "N", "x": 1635, "y": 320}
   ]
 }

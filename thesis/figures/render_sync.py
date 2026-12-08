@@ -193,12 +193,20 @@ def er_reference(item, target):
     """Render the full Chen ER diagram with entity attributes and relationship diamonds."""
     layout_path = BASE / item["layout_file"]
     layout = json.loads(layout_path.read_text(encoding="utf-8"))
-    image, draw = renderer.new_canvas(*layout["canvas"])
+    S = 3
+    cw, ch = layout["canvas"]
+    image, draw = renderer.new_canvas(cw * S, ch * S)
 
     relation_line = (46, 46, 46)
     ew, eh = layout["entity_size"]
     dw, dh = layout["relation_size"]
-    aw, ah = layout.get("attribute_size", [164, 58])
+    aw, ah = layout.get("attribute_size", [172, 64])
+    fs = layout.get("font_sizes", {})
+    f_ent_sz = fs.get("entity", 28)
+    f_rel_sz = fs.get("relation", 23)
+    f_attr_sz = fs.get("attribute", 23)
+    f_card_sz = fs.get("cardinality", 22)
+
     positions = {node["id"]: node for node in layout["entities"]}
 
     def entity_edge(node, tx, ty):
@@ -221,27 +229,24 @@ def er_reference(item, target):
             for index, name in enumerate(attrs)
         ]
 
-    def cardinality(point, toward, text):
+    def cardinality(point, diamond_pt, text):
         if not text:
             return
-        x, y = point
-        tx, ty = toward
-        dx, dy = tx - x, ty - y
-        norm = math.hypot(dx, dy) or 1
-        px = x + dx / norm * 28 - dy / norm * 16
-        py = y + dy / norm * 28 + dx / norm * 16
-        card_font = renderer.font(20, True)
-        tw, th = renderer.text_size(draw, text, card_font)
-        draw.rounded_rectangle(
-            (px - tw / 2 - 5, py - th / 2 - 2,
-             px + tw / 2 + 5, py + th / 2 + 3),
-            radius=3,
+        px = (point[0] + diamond_pt[0]) / 2
+        py = (point[1] + diamond_pt[1]) / 2
+        card_font = renderer.font(f_card_sz * S, False)
+        ink_box, _ = renderer.text_ink_bbox(draw, px * S, py * S, text, card_font)
+        pad_x, pad_y = 6 * S, 4 * S
+        draw.rectangle(
+            (ink_box[0] - pad_x, ink_box[1] - pad_y,
+             ink_box[2] + pad_x, ink_box[3] + pad_y),
             fill=(255, 255, 255),
             outline=None,
         )
-        renderer.text_center(draw, px, py, text, card_font)
+        renderer.text_center(draw, px * S, py * S, text, card_font, fill=renderer.INK)
 
-    # Put relationship geometry behind entities and attributes, as in the supplied reference.
+    lw = round(2.0 * S)
+    # 1. Relationship lines, diamonds & cardinality
     for relation in layout["relations"]:
         source = positions[relation["from"]]
         destination = positions[relation["to"]]
@@ -250,52 +255,56 @@ def er_reference(item, target):
         source_point = entity_edge(source, *relation.get("source_via", [[rx, ry]])[0])
         start = source_point
         for waypoint in relation.get("source_via", []):
-            draw.line((start[0], start[1], waypoint[0], waypoint[1]), fill=relation_line, width=2)
+            draw.line((start[0] * S, start[1] * S, waypoint[0] * S, waypoint[1] * S), fill=relation_line, width=lw)
             start = tuple(waypoint)
         source_diamond = renderer.diamond_edge(rx, ry, dw, dh, *start)
-        draw.line((*start, *source_diamond), fill=relation_line, width=2)
+        draw.line((start[0] * S, start[1] * S, source_diamond[0] * S, source_diamond[1] * S), fill=relation_line, width=lw)
 
         target_point = entity_edge(destination, *relation.get("target_via", [[rx, ry]])[-1])
         diamond_target = renderer.diamond_edge(rx, ry, dw, dh, *target_point)
-        draw.line((*diamond_target, *target_point), fill=relation_line, width=2)
+        draw.line((diamond_target[0] * S, diamond_target[1] * S, target_point[0] * S, target_point[1] * S), fill=relation_line, width=lw)
         previous = target_point
         for waypoint in reversed(relation.get("target_via", [])):
-            draw.line((previous[0], previous[1], waypoint[0], waypoint[1]), fill=relation_line, width=2)
+            draw.line((previous[0] * S, previous[1] * S, waypoint[0] * S, waypoint[1] * S), fill=relation_line, width=lw)
             previous = tuple(waypoint)
 
-        renderer.diamond(draw, rx, ry, dw, dh, relation["label"], size=20)
-        cardinality(source_point, (rx, ry), relation.get("c1", ""))
-        cardinality(target_point, (rx, ry), relation.get("c2", ""))
+        pts = [(rx * S, (ry - dh / 2) * S), ((rx + dw / 2) * S, ry * S),
+               (rx * S, (ry + dh / 2) * S), ((rx - dw / 2) * S, ry * S)]
+        draw.polygon(pts, fill=renderer.FILL, outline=relation_line, width=lw)
+        renderer.text_center(draw, rx * S, ry * S, relation["label"], renderer.font(f_rel_sz * S, False), fill=renderer.INK)
+        cardinality(source_point, source_diamond, relation.get("c1", ""))
+        cardinality(target_point, diamond_target, relation.get("c2", ""))
 
-    # Attributes are opaque so incidental crossings do not show through their labels.
+    # 2. Attributes
+    attr_font = renderer.font(f_attr_sz * S, False)
     for node in layout["entities"]:
         for name, ax, ay in attribute_positions(node):
             sx, sy = entity_edge(node, ax, ay)
-            draw.line((sx, sy, ax, ay), fill=relation_line, width=2)
+            draw.line((sx * S, sy * S, ax * S, ay * S), fill=relation_line, width=lw)
             is_key = name.endswith("*")
             label = name.rstrip("*")
-            renderer.ellipse(draw, ax, ay, aw, ah, label, size=20)
+            draw.ellipse([(ax - aw / 2) * S, (ay - ah / 2) * S, (ax + aw / 2) * S, (ay + ah / 2) * S],
+                         fill=renderer.FILL, outline=relation_line, width=lw)
+            renderer.text_center(draw, ax * S, ay * S, label, attr_font, fill=renderer.INK)
             if is_key:
-                key_font = renderer.font(20)
-                tw = renderer.text_size(draw, label, key_font)[0]
-                underline_y = ay + 13
-                draw.line((ax - tw / 2, underline_y, ax + tw / 2, underline_y),
-                          fill=relation_line, width=2)
+                ink_box, _ = renderer.text_ink_bbox(draw, ax * S, ay * S, label, attr_font)
+                underline_y = ink_box[3] + 4 * S
+                draw.line((ink_box[0], underline_y, ink_box[2], underline_y),
+                          fill=relation_line, width=round(1.6 * S))
 
+    # 3. Entity boxes (sharp corners, regular text)
+    ent_font = renderer.font(f_ent_sz * S, False)
     for node in layout["entities"]:
-        renderer.box(
-            draw,
-            node["x"],
-            node["y"],
-            ew,
-            eh,
-            node["label"],
-            size=25,
-            bold=True,
-            radius=3,
+        draw.rectangle(
+            [(node["x"] - ew / 2) * S, (node["y"] - eh / 2) * S,
+             (node["x"] + ew / 2) * S, (node["y"] + eh / 2) * S],
+            fill=renderer.FILL,
+            outline=relation_line,
+            width=round(2.4 * S),
         )
+        renderer.text_center(draw, node["x"] * S, node["y"] * S, node["label"], ent_font, fill=renderer.INK)
 
-    image.save(str(target))
+    renderer._save_aa(image, str(target), scale=S, pad=22)
 
 
 def main():
@@ -328,6 +337,7 @@ def main():
                 renderer.draw_usecase(item, str(target))
         else:
             method = {"tree": "draw_tree", "structure": "draw_structure", "arch": "draw_structure",
+                      "arch_layered": "draw_arch_layered",
                       "er": "draw_er", "er_full": "draw_er_full", "attr": "draw_attr",
                       "sequence": "draw_sequence", "state": "draw_state"}[kind]
             getattr(renderer, method)(item, str(target))
