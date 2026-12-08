@@ -594,21 +594,21 @@ def fill_project_2(cell, md_text):
     cb.para(
         "系统采用前后端分离的三层 Web 架构。前端基于 Vue 3、TypeScript、Vite、Pinia、Vue Router 4、Element Plus 与 ECharts 构建单页应用，通过 Axios 封装统一请求拦截与错误处理，使用原生 Fetch ReadableStream 解析服务器发送事件（SSE）承载双端 AI 实时任务状态；后端基于 Node.js 24、Express 5、Sequelize ORM 与 MySQL 8，按“路由与校验层 → 控制器层 → 业务服务层 → 数据模型与迁移层”分层解耦，并集成后台定时任务调度器（预约状态自动巡检与每日统计快照冻结）及受限只读 AI 编排引擎。"
     )
-    cb.figure(os.path.join(THESIS_PNG, "fig4-2.png"), "图 2-1 系统三层架构图（对应论文图 4-2）", max_h_cm=11.0)
+    cb.figure(os.path.join(THESIS_PNG, "fig4-2.png"), "图 2-1 系统三层架构图（对应论文图 4-2）", max_h_cm=9.6)
 
     cb.h1("二、信息架构设计")
     cb.para(
         "系统信息架构按照用户身份与任务心智模型划分为“公共访问层”“学生端工作台”与“管理端工作台”三个一级入口域，每个域内部依据核心业务频次组织二级导航与三级详情/编辑视图，确保游客浏览、学生选座预约闭环及管理员空间运维路径清晰、互不干扰，如图 2-2 所示。"
     )
-    cb.figure(os.path.join(NEW_FIGS, "ia-architecture.png"), "图 2-2 校园自习室预约管理系统信息架构图", max_h_cm=11.2)
+    cb.figure(os.path.join(NEW_FIGS, "ia-architecture.png"), "图 2-2 校园自习室预约管理系统信息架构图", max_h_cm=8.6)
 
     cb.h1("三、功能结构设计")
     cb.para(
         "系统整体划分为十大功能模块（M01 认证与用户、M02 自习室与可视布局、M03 预约与签到、M04 违约治理、M05 反馈工单、M06 统计报表、M07 系统运维、M08 设计系统与主题、M09 管理端 AI 运营分析、M10 学生端 AI 自习助手），学生端与管理端共享底层空间与预约状态机，功能结构如图 2-3 至图 2-5 所示。"
     )
     cb.figure(os.path.join(THESIS_PNG, "fig4-1.png"), "图 2-3 系统总体功能结构图（对应论文图 4-1）", max_h_cm=11.0)
-    cb.figure(os.path.join(THESIS_PNG, "fig3-2.png"), "图 2-4 学生端功能结构图（对应论文图 3-2）", max_h_cm=9.5)
-    cb.figure(os.path.join(THESIS_PNG, "fig3-10.png"), "图 2-5 管理端功能结构图（对应论文图 3-10）", max_h_cm=9.5)
+    cb.figure(os.path.join(THESIS_PNG, "fig3-2.png"), "图 2-4 学生端功能结构图（对应论文图 3-2）", max_w_cm=12.0, max_h_cm=6.8)
+    cb.figure(os.path.join(THESIS_PNG, "fig3-10.png"), "图 2-5 管理端功能结构图（对应论文图 3-10）", max_w_cm=12.0, max_h_cm=6.8)
 
     cb.h1("四、UI整体设计（设计令牌、页面规范、字体规范等统一设计）")
     cb.para(
@@ -686,9 +686,9 @@ def fill_project_2(cell, md_text):
     )
     cb.figure(os.path.join(THESIS_PNG, "fig4-3.png"), "图 2-8 系统整体 E-R 图（对应论文图 4-3）", max_h_cm=11.2)
     cb.figure(os.path.join(THESIS_PNG, "fig4-4.png"), "图 2-9 用户实体属性图（对应论文图 4-4）", max_h_cm=7.0)
-    cb.figure(os.path.join(THESIS_PNG, "fig4-5.png"), "图 2-10 自习室实体属性图（对应论文图 4-5）", max_h_cm=7.0)
-    cb.figure(os.path.join(THESIS_PNG, "fig4-7.png"), "图 2-11 座位实体属性图（对应论文图 4-7）", max_h_cm=7.0)
-    cb.figure(os.path.join(THESIS_PNG, "fig4-8.png"), "图 2-12 预约实体属性图（对应论文图 4-8）", max_h_cm=7.0)
+    cb.figure(os.path.join(THESIS_PNG, "fig4-7.png"), "图 2-10 自习室实体属性图（对应论文图 4-5）", max_h_cm=7.0)
+    cb.figure(os.path.join(THESIS_PNG, "fig4-9.png"), "图 2-11 座位实体属性图（对应论文图 4-7）", max_h_cm=7.0)
+    cb.figure(os.path.join(THESIS_PNG, "fig4-10.png"), "图 2-12 预约实体属性图（对应论文图 4-8）", max_h_cm=7.0)
 
     cb.h2("5.2 数据字典与主要索引")
     cb.para("下面按业务域完整呈现系统全部 21 张数据表的数据字典（与论文表 4-2 至表 4-22 一致），并列出保障并发防重与查询性能的核心索引设计。")
@@ -785,8 +785,8 @@ def fill_project_3(cell, md_text):
     )
     cb.figure(os.path.join(NEW_FIGS, "flow-reservation.png"), "图 3-1 座位查询与预约提交业务流程图", max_h_cm=11.4)
     cb.figure(os.path.join(NEW_FIGS, "flow-checkin-lifecycle.png"), "图 3-2 签到核验与失约/违约状态流转流程图", max_h_cm=11.4)
-    cb.figure(os.path.join(NEW_FIGS, "flow-layout-editor.png"), "图 3-3 可视化平面布局编辑与版本冲突校验流程图", max_h_cm=11.4)
-    cb.figure(os.path.join(NEW_FIGS, "flow-ai-assistant.png"), "图 3-4 双端 AI 受限查询与 SSE 任务恢复流程图", max_h_cm=11.4)
+    cb.figure(os.path.join(NEW_FIGS, "flow-layout-editor.png"), "图 3-3 可视化平面布局编辑与版本冲突校验流程图", max_h_cm=10.4)
+    cb.figure(os.path.join(NEW_FIGS, "flow-ai-assistant.png"), "图 3-4 双端 AI 受限查询与 SSE 任务恢复流程图", max_h_cm=10.4)
 
     cb.h1("三、核心功能时序图")
     cb.para(
