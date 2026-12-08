@@ -7,6 +7,26 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Ensure user-installed STXingkai.ttf (if present) is loaded into the GDI font table for WPS
+$userXingkai = Join-Path $env:LOCALAPPDATA "Microsoft\Windows\Fonts\STXingkai.ttf"
+if (Test-Path $userXingkai) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class FontLoader {
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
+    public static extern int AddFontResourceW(string lpFileName);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint Msg, UIntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
+}
+"@ -ErrorAction SilentlyContinue
+    $added = [FontLoader]::AddFontResourceW($userXingkai)
+    if ($added -gt 0) {
+        $res = [UIntPtr]::Zero
+        [FontLoader]::SendMessageTimeoutW([IntPtr]0xffff, 0x001D, [UIntPtr]::Zero, [IntPtr]::Zero, 0x0002, 500, [ref]$res) | Out-Null
+    }
+}
+
 Get-Process wps, wpspdf -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 1
 
@@ -43,23 +63,21 @@ try {
     $doc.ExportAsFixedFormat($tmpPdf, 17)
     Start-Sleep -Seconds 2
 
-    try { $doc.Close(0) } catch { }
-    $doc = $null
-    try { $wps.Quit() } catch { }
-    $wps = $null
-    Start-Sleep -Milliseconds 500
-
-    if (Test-Path $tmpPdf) {
-        Copy-Item -Force $tmpDocx $Docx
+    if ((Test-Path $tmpPdf) -and ((Get-Item $tmpPdf).Length -gt 0)) {
         Copy-Item -Force $tmpPdf $Pdf
+        # Terminate WPS processes cleanly without blocking on COM Quit/Close UI prompts
+        $doc = $null
+        $wps = $null
+        Get-Process wps, wpspdf -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Milliseconds 800
+        Copy-Item -Force $tmpDocx $Docx
         Write-Output ("EXPORT_OK pdf=" + (Get-Item $Pdf).Length + " docx=" + (Get-Item $Docx).Length)
     } else {
         throw "Export failed: PDF not created."
     }
 }
 finally {
-    if ($doc -ne $null) { try { $doc.Close(0) } catch { } }
-    if ($wps -ne $null) { try { $wps.Quit() } catch { } }
+    Get-Process wps, wpspdf -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Remove-Item $tmpDocx -Force -ErrorAction SilentlyContinue
     Remove-Item $tmpPdf -Force -ErrorAction SilentlyContinue
 }

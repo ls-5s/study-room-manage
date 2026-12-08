@@ -591,8 +591,16 @@ def add_image(doc, path, width_cm=15.0, overrides=None):
 
     if max_h is not None and w and h:
         target_w = min(target_w, max_h * w / h)
+    elif w and h and re.search(r"fig3-(?:[3-9]|1[2-9])\.png$", path_norm):
+        target_w = min(target_w, 7.8 * w / h)
+    elif w and h and re.search(r"fig4-2\.png$", path_norm):
+        target_w = min(target_w, 11.2 * w / h)
     elif w and h and re.search(r"fig4-(?:[4-9]|1[0-9]|2[0-4])\.png$", path_norm):
-        target_w = min(target_w, 9.8 * w / h)
+        target_w = min(target_w, 8.0 * w / h)
+    elif w and h and re.search(r"fig5-(?:37|44)\.png$", path_norm):
+        target_w = min(target_w, 10.2 * w / h)
+    elif w and h and re.search(r"fig5-(?:1|4|7|9|11|14|16|19|22|25|27|30|33)\.png$", path_norm):
+        target_w = min(target_w, 8.8 * w / h)
     elif w and h and (h / w) * target_w > 17.8:
         target_w = 17.8 * w / h
 

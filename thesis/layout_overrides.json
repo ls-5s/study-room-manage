@@ -41,7 +41,7 @@
       "max_height_cm": 9.4
     },
     "38-system-status.png": {
-      "max_height_cm": 13.4
+      "max_height_cm": 12.0
     },
     "70-layout-table-group.png": {
       "max_height_cm": 9.2
@@ -74,7 +74,13 @@
       "max_height_cm": 6.8
     },
     "09-seat-select.png": {
-      "max_height_cm": 12.5
+      "max_height_cm": 9.8
+    },
+    "01-public-home.png": {
+      "max_height_cm": 10.2
+    },
+    "32-admin-reservations.png": {
+      "max_height_cm": 12.0
     }
   },
   "tables": {
