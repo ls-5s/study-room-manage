@@ -108,7 +108,7 @@ def set_font(run, name=SONG, size=10.5, bold=False, color=None, ascii_font=None)
     if rfonts is None:
         rfonts = OxmlElement("w:rFonts")
         rpr.append(rfonts)
-    asc = ascii_font or (TNR if name in (SONG, HEI) else name)
+    asc = ascii_font or (TNR if name == SONG else name)
     rfonts.set(qn("w:eastAsia"), name)
     rfonts.set(qn("w:ascii"), asc)
     rfonts.set(qn("w:hAnsi"), asc)
@@ -227,76 +227,79 @@ class CellBuilder:
         self.cell = cell
 
     def h1(self, text):
-        """一级标题：沿用原模板 12pt 黑体，改为正式黑色。"""
+        """一级标题：对齐论文二级标题 14pt（四号）不加粗黑体。"""
+        p = self.cell.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p.paragraph_format.first_line_indent = Pt(0)
+        p.paragraph_format.space_before = Pt(10)
+        p.paragraph_format.space_after = Pt(6)
+        p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+        p.paragraph_format.line_spacing = Pt(24)
+        p.paragraph_format.keep_with_next = True
+        p.paragraph_format.keep_together = True
+        r = p.add_run(text)
+        set_font(r, HEI, 14, bold=False, ascii_font=HEI)
+        return p
+
+    def h2(self, text):
+        """二级标题：对齐论文三级标题 12pt（小四）不加粗黑体。"""
         p = self.cell.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.LEFT
         p.paragraph_format.first_line_indent = Pt(0)
         p.paragraph_format.space_before = Pt(8)
         p.paragraph_format.space_after = Pt(4)
         p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-        p.paragraph_format.line_spacing = Pt(19)
+        p.paragraph_format.line_spacing = Pt(22)
         p.paragraph_format.keep_with_next = True
+        p.paragraph_format.keep_together = True
         r = p.add_run(text)
-        set_font(r, HEI, 12, bold=False)
+        set_font(r, HEI, 12, bold=False, ascii_font=HEI)
         return p
 
-    def h2(self, text):
-        p = self.cell.add_paragraph()
-        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        p.paragraph_format.first_line_indent = Pt(0)
-        p.paragraph_format.space_before = Pt(6)
-        p.paragraph_format.space_after = Pt(3)
-        p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-        p.paragraph_format.line_spacing = Pt(17)
-        p.paragraph_format.keep_with_next = True
-        r = p.add_run(text)
-        set_font(r, HEI, 10.5, bold=True)
-        return p
-
-    def para(self, text, indent=True, bold_prefix=None, space_after=3):
+    def para(self, text, indent=True, bold_prefix=None, space_after=0):
         p = self.cell.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        p.paragraph_format.first_line_indent = Pt(21) if indent else Pt(0)
+        p.paragraph_format.first_line_indent = Pt(24) if indent else Pt(0)
         p.paragraph_format.space_before = Pt(0)
         p.paragraph_format.space_after = Pt(space_after)
         p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-        p.paragraph_format.line_spacing = Pt(17.5)
+        p.paragraph_format.line_spacing = Pt(22)
         if bold_prefix:
             rb = p.add_run(bold_prefix)
-            set_font(rb, SONG, 10.5, bold=True)
+            set_font(rb, SONG, 12, bold=True)
         r = p.add_run(text)
-        set_font(r, SONG, 10.5, bold=False)
+        set_font(r, SONG, 12, bold=False)
         return p
 
     def bullet(self, bold_head, text):
         p = self.cell.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        p.paragraph_format.left_indent = Pt(18)
-        p.paragraph_format.first_line_indent = Pt(-12)
+        p.paragraph_format.left_indent = Pt(24)
+        p.paragraph_format.first_line_indent = Pt(-14)
         p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(2.5)
+        p.paragraph_format.space_after = Pt(2)
         p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-        p.paragraph_format.line_spacing = Pt(17)
+        p.paragraph_format.line_spacing = Pt(22)
         r0 = p.add_run("• ")
-        set_font(r0, SONG, 10, bold=True)
+        set_font(r0, SONG, 12, bold=True)
         if bold_head:
             r1 = p.add_run(bold_head)
-            set_font(r1, SONG, 10, bold=True)
+            set_font(r1, SONG, 12, bold=True)
         r2 = p.add_run(text)
-        set_font(r2, SONG, 10, bold=False)
+        set_font(r2, SONG, 12, bold=False)
         return p
 
     def table_caption(self, caption):
         p = self.cell.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.first_line_indent = Pt(0)
-        p.paragraph_format.space_before = Pt(6)
-        p.paragraph_format.space_after = Pt(2)
-        p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-        p.paragraph_format.line_spacing = Pt(15)
+        p.paragraph_format.space_before = Pt(8)
+        p.paragraph_format.space_after = Pt(3)
+        p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
         p.paragraph_format.keep_with_next = True
+        p.paragraph_format.keep_together = True
         r = p.add_run(caption)
-        set_font(r, HEI, 9.5, bold=True)
+        set_font(r, SONG, 10.5, bold=True)
         return p
 
     def nested_table(self, headers, rows, col_weights=None, caption=None, font_size=8.5, center_cols=None):
@@ -395,22 +398,23 @@ class CellBuilder:
         cp = self.cell.add_paragraph()
         cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
         cp.paragraph_format.first_line_indent = Pt(0)
-        cp.paragraph_format.space_before = Pt(0)
-        cp.paragraph_format.space_after = Pt(5)
-        cp.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-        cp.paragraph_format.line_spacing = Pt(14)
+        cp.paragraph_format.space_before = Pt(4)
+        cp.paragraph_format.space_after = Pt(8)
+        cp.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
+        cp.paragraph_format.keep_together = True
         cr = cp.add_run(caption)
-        set_font(cr, SONG, 9.5, bold=False)
+        set_font(cr, SONG, 10.5, bold=True)
 
     def code_block(self, code_title, code_text, note=None):
         p = self.cell.add_paragraph()
-        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.first_line_indent = Pt(0)
-        p.paragraph_format.space_before = Pt(6)
-        p.paragraph_format.space_after = Pt(2)
+        p.paragraph_format.space_before = Pt(8)
+        p.paragraph_format.space_after = Pt(3)
         p.paragraph_format.keep_with_next = True
+        p.paragraph_format.keep_together = True
         r = p.add_run(code_title)
-        set_font(r, HEI, 9.5, bold=True)
+        set_font(r, SONG, 10.5, bold=True)
 
         tbl = self.cell.add_table(rows=1, cols=1)
         tbl.alignment = WD_TABLE_ALIGNMENT.CENTER

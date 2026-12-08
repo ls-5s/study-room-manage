@@ -7,9 +7,13 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# Ensure user-installed STXingkai.ttf (if present) is loaded into the GDI font table for WPS
-$userXingkai = Join-Path $env:LOCALAPPDATA "Microsoft\Windows\Fonts\STXingkai.ttf"
-if (Test-Path $userXingkai) {
+# Ensure user-installed STXingkai.ttf / STZhongsong.ttf (if present) are loaded into the GDI font table for WPS
+$userFonts = @(
+    (Join-Path $env:LOCALAPPDATA "Microsoft\Windows\Fonts\STXingkai.ttf"),
+    (Join-Path $env:LOCALAPPDATA "Microsoft\Windows\Fonts\STZhongsong.ttf")
+) | Where-Object { Test-Path $_ }
+
+if ($userFonts.Count -gt 0) {
     Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
@@ -20,8 +24,13 @@ public static class FontLoader {
     public static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint Msg, UIntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
 }
 "@ -ErrorAction SilentlyContinue
-    $added = [FontLoader]::AddFontResourceW($userXingkai)
-    if ($added -gt 0) {
+    $anyAdded = $false
+    foreach ($fontPath in $userFonts) {
+        if ([FontLoader]::AddFontResourceW($fontPath) -gt 0) {
+            $anyAdded = $true
+        }
+    }
+    if ($anyAdded) {
         $res = [UIntPtr]::Zero
         [FontLoader]::SendMessageTimeoutW([IntPtr]0xffff, 0x001D, [UIntPtr]::Zero, [IntPtr]::Zero, 0x0002, 500, [ref]$res) | Out-Null
     }
