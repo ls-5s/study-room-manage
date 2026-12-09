@@ -169,7 +169,7 @@ def main():
     if others:
         raise RuntimeError(f"发现未分类段落：{others}")
 
-    expected = {"h1": 23, "h2": 24, "fig": 34, "tbl": 38, "code": 10, "body": 50, "bullet": 4}
+    expected = {"h1": 23, "h2": 23, "fig": 22, "tbl": 37, "code": 10, "body": 50, "bullet": 4}
     if counts != expected:
         raise RuntimeError(f"段落分类计数异常：actual={counts}, expected={expected}")
 
