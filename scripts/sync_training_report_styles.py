@@ -2,9 +2,9 @@
 """对照《论文终稿.docx》统一《专业综合实战2-实训报告册.docx》正文区段落字体样式。
 
 严格约束：
-  1. 仅操作项目 1–4 与项目 6（Table[1, 2, 3, 4, 6]）的 R7C0 单元格直接段落（跳过 p[0]）。
-  2. 100% 不碰任何表格：不碰成绩表（Table[0]）、项目 5（Table[5]）、外框表头/成绩行，
-     也不碰 R7C0 内部嵌套的 55 个数据表和 10 个代码块框。
+  1. 仅操作项目 1–6（Table[1, 2, 3, 4, 5, 6]）的 R7C0 单元格直接段落（跳过 p[0]）。
+  2. 100% 不碰任何表格：不碰成绩表（Table[0]）、外框表头/成绩行，
+     也不碰 R7C0 内部嵌套的数据表和代码块框。
 """
 import os
 import re
@@ -154,7 +154,7 @@ def main():
     counts = {"h1": 0, "h2": 0, "fig": 0, "tbl": 0, "code": 0, "body": 0, "bullet": 0}
     others = []
 
-    for ti in (1, 2, 3, 4, 6):
+    for ti in (1, 2, 3, 4, 5, 6):
         cell = doc.tables[ti].rows[7].cells[0]
         for p in cell.paragraphs[1:]:
             cat = classify_paragraph(p)
@@ -169,7 +169,7 @@ def main():
     if others:
         raise RuntimeError(f"发现未分类段落：{others}")
 
-    expected = {"h1": 20, "h2": 18, "fig": 38, "tbl": 56, "code": 10, "body": 36, "bullet": 4}
+    expected = {"h1": 23, "h2": 24, "fig": 34, "tbl": 38, "code": 10, "body": 50, "bullet": 4}
     if counts != expected:
         raise RuntimeError(f"段落分类计数异常：actual={counts}, expected={expected}")
 
