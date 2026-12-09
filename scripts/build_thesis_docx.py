@@ -208,7 +208,7 @@ def add_inline(paragraph, text, size=12, bold=False, font=SONG, ascii_font=None)
         if not tok:
             continue
         if tok.startswith("<sup>"):
-            run = paragraph.add_run("\u2060" + tok[5:-6] + "\u2060")
+            run = paragraph.add_run(tok[5:-6])
             set_font(run, font, size, bold=bold, ascii_font=ascii_font)
             run.font.superscript = True
         elif tok.startswith("`") and tok.endswith("`") and len(tok) > 2:

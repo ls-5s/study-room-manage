@@ -10,17 +10,41 @@
     "fig3-11.png": {
       "max_height_cm": 9.8
     },
+    "fig4-4.png": {
+      "max_height_cm": 6.8
+    },
+    "fig4-5.png": {
+      "max_height_cm": 6.8
+    },
+    "fig4-6.png": {
+      "max_height_cm": 6.8
+    },
+    "fig4-7.png": {
+      "max_height_cm": 6.8
+    },
+    "fig4-8.png": {
+      "max_height_cm": 6.8
+    },
+    "fig4-9.png": {
+      "max_height_cm": 6.8
+    },
+    "fig4-10.png": {
+      "max_height_cm": 6.8
+    },
+    "fig4-11.png": {
+      "max_height_cm": 6.8
+    },
     "04-login.png": {
-      "max_height_cm": 9.1
+      "max_height_cm": 8.2
     },
     "05-register.png": {
-      "max_height_cm": 9.1
+      "max_height_cm": 8.2
     },
     "fig5-7.png": {
       "max_height_cm": 7.8
     },
     "fig5-9.png": {
-      "max_height_cm": 8.0
+      "max_height_cm": 6.5
     },
     "13-cancel-dialog.png": {
       "width_cm": 9.8
@@ -29,16 +53,16 @@
       "max_height_cm": 9.3
     },
     "16-feedback-form.png": {
-      "max_height_cm": 8.2
+      "max_height_cm": 8.4
     },
     "20-dashboard.png": {
       "max_height_cm": 13.5
     },
     "29-seat-admin.png": {
-      "max_height_cm": 8.6
+      "max_height_cm": 9.8
     },
     "66-admin-reservation-detail.png": {
-      "max_height_cm": 8.6
+      "max_height_cm": 8.1
     },
     "27-time-slots.png": {
       "max_height_cm": 9.4
@@ -53,7 +77,7 @@
       "max_height_cm": 12.0
     },
     "70-layout-table-group.png": {
-      "max_height_cm": 9.2
+      "max_height_cm": 8.4
     },
     "80-grand-library-student.png": {
       "max_height_cm": 9.2
@@ -77,25 +101,25 @@
       "max_height_cm": 9.3
     },
     "71-admin-ai-workspace.png": {
-      "max_height_cm": 8.5
+      "max_height_cm": 7.6
     },
     "79-grand-library-editor.png": {
       "max_height_cm": 8.2
     },
     "72-admin-ai-result.png": {
-      "max_height_cm": 5.7
+      "max_height_cm": 6.5
     },
     "73-admin-ai-evidence.png": {
-      "max_height_cm": 5.7
+      "max_height_cm": 6.5
     },
     "09-seat-select.png": {
-      "max_height_cm": 9.0
+      "max_height_cm": 12.2
     },
     "10-confirm.png": {
       "max_height_cm": 9.4
     },
     "01-public-home.png": {
-      "max_height_cm": 9.6
+      "max_height_cm": 10.6
     },
     "32-admin-reservations.png": {
       "max_height_cm": 12.0
@@ -109,6 +133,24 @@
       ],
       "font_size_pt": 10.0,
       "line_spacing_pt": 12.0
+    },
+    "表 4-2": {
+      "col_widths_cm": [3.80, 2.95, 1.45, 1.45, 5.85]
+    },
+    "表 4-4": {
+      "line_spacing_pt": 13.0
+    },
+    "表 4-7": {
+      "col_widths_cm": [3.05, 2.95, 1.45, 1.45, 6.60]
+    },
+    "表 4-8": {
+      "col_widths_cm": [4.05, 2.95, 1.40, 1.40, 5.70]
+    },
+    "表 4-9": {
+      "line_spacing_pt": 13.0
+    },
+    "表 4-10": {
+      "col_widths_cm": [3.05, 2.65, 1.55, 1.55, 6.70]
     },
     "表 4-23": {
       "col_widths_cm": [2.80, 5.75, 2.95, 1.15, 2.85],
@@ -146,26 +188,26 @@
       "col_widths_cm": [2.15, 1.60, 4.10, 2.85, 2.75, 2.05]
     },
     "表 5-12": {
-      "col_widths_cm": [2.05, 1.45, 4.00, 2.65, 2.15, 3.20]
+      "col_widths_cm": [1.95, 1.35, 3.70, 2.70, 1.85, 3.95]
     },
     "表 5-13": {
       "col_widths_cm": [2.45, 1.35, 3.90, 2.40, 3.10, 2.30]
     },
     "表 5-14": {
-      "col_widths_cm": [2.40, 1.55, 4.35, 2.35, 2.15, 2.70],
+      "col_widths_cm": [2.15, 2.05, 4.15, 2.35, 2.15, 2.65],
       "keep_together": false
     },
     "表 5-15": {
-      "col_widths_cm": [2.25, 1.55, 4.35, 2.35, 2.20, 2.80],
+      "col_widths_cm": [2.30, 2.05, 4.00, 2.25, 1.95, 2.95],
       "keep_together": false
     },
     "表 6-2": {
-      "col_widths_cm": [2.35, 1.20, 3.80, 3.05, 3.05, 2.05],
+      "col_widths_cm": [2.25, 1.15, 3.60, 2.90, 2.90, 2.70],
       "font_size_pt": 10.5,
       "line_spacing_pt": 12.2
     },
     "表 6-3": {
-      "col_widths_cm": [2.25, 1.15, 4.05, 3.20, 2.85, 2.00],
+      "col_widths_cm": [2.20, 1.15, 3.85, 2.95, 2.65, 2.70],
       "font_size_pt": 10.5,
       "line_spacing_pt": 12.2,
       "keep_together": false
@@ -188,6 +230,8 @@
       "keep_together": false
     },
     "表 3-1": {
+      "col_widths_cm": [4.62, 2.55, 2.77, 2.78, 2.78],
+      "font_size_pt": 10.0,
       "line_spacing_pt": 14.0
     },
     "表 3-2": {
