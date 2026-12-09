@@ -209,7 +209,7 @@ def add_inline(paragraph, text, size=12, bold=False, font=SONG, ascii_font=None)
             continue
         if tok.startswith("<sup>"):
             run = paragraph.add_run("\u2060" + tok[5:-6] + "\u2060")
-            set_font(run, font, max(size - 3, 8), bold=bold, ascii_font=ascii_font)
+            set_font(run, font, size, bold=bold, ascii_font=ascii_font)
             run.font.superscript = True
         elif tok.startswith("`") and tok.endswith("`") and len(tok) > 2:
             run = paragraph.add_run(tok[1:-1])
@@ -269,7 +269,10 @@ def simulate_cell_wrap(text: str, col_cm: float, font_size: float) -> tuple:
     mid_word_splits = 0
     ascii_word_chars = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.:")
     for ch in clean:
-        cw = estimate_char_pt(ch, font_size)
+        if ch == "\u200B":
+            cw = 0.0
+        else:
+            cw = estimate_char_pt(ch, font_size)
         if cur and cur_w + cw > eff_pt:
             if cur[-1] in ascii_word_chars and ch in ascii_word_chars:
                 mid_word_splits += 1
@@ -361,6 +364,31 @@ def compute_optimal_col_widths(rows, total_cm: float, font_size: float):
                         best_p = cp
                         improved = True
     return [round(w, 2) for w in best_w]
+
+
+def wrap_url_for_cell(text: str, col_cm: float, font_size: float) -> str:
+    """对超出列宽且含 `/` 的接口路径按 `/` 边界断行，避免 WPS 因零宽字符或强行折行产生异常间距或单字母拆词。"""
+    s = text.strip()
+    if not (s.startswith("/") and " " not in s and len(s) > 1):
+        return text
+    eff_pt = max(18.0, col_cm * 72.0 / 2.54 - 16.0)
+    if sum(estimate_char_pt(ch, font_size) for ch in s) <= eff_pt:
+        return text
+    parts = re.findall(r"/[^/]*", s)
+    if len(parts) <= 1 or "".join(parts) != s:
+        return text
+    lines = []
+    cur = ""
+    for part in parts:
+        cand = cur + part
+        if cur and sum(estimate_char_pt(ch, font_size) for ch in cand) > eff_pt:
+            lines.append(cur)
+            cur = part
+        else:
+            cur = cand
+    if cur:
+        lines.append(cur)
+    return "\n".join(lines)
 
 
 def build_table(doc, rows, caption_key="", overrides=None):
@@ -469,7 +497,11 @@ def build_table(doc, rows, caption_key="", overrides=None):
             pf.space_after = Pt(0)
             if ri == 0 or (keep_together and ri < len(rows) - 1):
                 pf.keep_with_next = True
-            add_inline(p, cell_text, size=font_size, bold=(ri == 0 and ov.get("bold_header", False)))
+            cell_render = wrap_url_for_cell(cell_text, widths[ci], font_size)
+            for li, part in enumerate(cell_render.split("\n")):
+                if li > 0:
+                    p.add_run().add_break()
+                add_inline(p, part, size=font_size, bold=(ri == 0 and ov.get("bold_header", False)))
 
             if ri == 0:
                 set_cell_borders(cell, bottom=("single", 6))
