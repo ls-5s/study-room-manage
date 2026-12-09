@@ -178,11 +178,11 @@ def setup_header_footer(section):
     run = p.add_run("成都锦城学院毕业论文（设计）")
     set_font(run, "华文行楷", 10.5)
 
-    # 参考论文实测：上细下粗文武线 (thinThickSmallGap，粗线约 3.0pt = 24 eighth-pt)
+    # 参考论文实测：上细下粗文武线 (Word pBdr bottom 使用 thickThinSmallGap 渲染为上细下粗)
     pPr = p._p.get_or_add_pPr()
     pBdr = OxmlElement("w:pBdr")
     bottom = OxmlElement("w:bottom")
-    bottom.set(qn("w:val"), "thinThickSmallGap")
+    bottom.set(qn("w:val"), "thickThinSmallGap")
     bottom.set(qn("w:sz"), "24")
     bottom.set(qn("w:space"), "2")
     bottom.set(qn("w:color"), "000000")
@@ -208,7 +208,7 @@ def add_inline(paragraph, text, size=12, bold=False, font=SONG, ascii_font=None)
         if not tok:
             continue
         if tok.startswith("<sup>"):
-            run = paragraph.add_run(tok[5:-6])
+            run = paragraph.add_run("\u2060" + tok[5:-6] + "\u2060")
             set_font(run, font, max(size - 3, 8), bold=bold, ascii_font=ascii_font)
             run.font.superscript = True
         elif tok.startswith("`") and tok.endswith("`") and len(tok) > 2:
@@ -257,18 +257,22 @@ def estimate_char_pt(ch: str, font_size: float) -> float:
 
 
 def simulate_cell_wrap(text: str, col_cm: float, font_size: float) -> tuple:
-    """模拟单元格折行，返回 (行数, 尾行字符数, 是否单字/单字母孤行折行)。"""
+    """模拟单元格折行，返回 (行数, 尾行字符数, 是否单字/单字母孤行折行, ASCII断词次数)。"""
     clean = re.sub(r"<sup>.*?</sup>|\*\*|`", "", text).strip()
     if not clean:
-        return 1, 0, False
+        return 1, 0, False, 0
     # 单元格有效排版宽：扣去左右内边距 150 dxa (7.5pt) 与 2.5pt 渲染安全余量
     eff_pt = max(18.0, col_cm * 72.0 / 2.54 - 10.0)
     lines = []
     cur = ""
     cur_w = 0.0
+    mid_word_splits = 0
+    ascii_word_chars = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.:")
     for ch in clean:
         cw = estimate_char_pt(ch, font_size)
         if cur and cur_w + cw > eff_pt:
+            if cur[-1] in ascii_word_chars and ch in ascii_word_chars:
+                mid_word_splits += 1
             lines.append(cur)
             cur = ch
             cur_w = cw
@@ -278,10 +282,10 @@ def simulate_cell_wrap(text: str, col_cm: float, font_size: float) -> tuple:
     if cur:
         lines.append(cur)
     if len(lines) <= 1:
-        return 1, len(clean), False
+        return 1, len(clean), False, 0
     tail = lines[-1].strip()
     is_orphan = len(tail) == 1 or (len(tail) <= 2 and all(ord(c) < 128 for c in tail))
-    return len(lines), len(tail), is_orphan
+    return len(lines), len(tail), is_orphan, mid_word_splits
 
 
 def compute_optimal_col_widths(rows, total_cm: float, font_size: float):
@@ -317,11 +321,15 @@ def compute_optimal_col_widths(rows, total_cm: float, font_size: float):
         pen = 0.0
         for ri, r in enumerate(rows):
             txt = r[c_idx] if c_idx < len(r) else ""
-            n_lines, tail_len, is_orphan = simulate_cell_wrap(txt, w_cm, font_size)
+            n_lines, tail_len, is_orphan, mid_splits = simulate_cell_wrap(txt, w_cm, font_size)
             if ri == 0 and n_lines > 1:
-                pen += 90.0 * (n_lines - 1)
+                pen += 140.0 * (n_lines - 1)
             elif is_orphan:
-                pen += 120.0
+                pen += 140.0
+            clean_len = len(re.sub(r"<sup>.*?</sup>|\*\*|`", "", txt).strip())
+            if clean_len <= 7 and n_lines >= 2:
+                pen += 160.0 * (n_lines - 1)
+            pen += 80.0 * mid_splits
             pen += 2.5 * (n_lines - 1)
         return pen
 
@@ -331,7 +339,7 @@ def compute_optimal_col_widths(rows, total_cm: float, font_size: float):
     best_w = list(widths)
     best_p = total_penalty(best_w)
 
-    # 坐标下降：每次把宽裕列的空间按小步长挪给惩罚最高的列
+    # 坐标下降：每次把宽裕列的空间按小步长挪给惩罚最高的列，且不压缩表头单行底线
     for step in (0.35, 0.20, 0.12):
         improved = True
         rounds = 0
@@ -339,7 +347,7 @@ def compute_optimal_col_widths(rows, total_cm: float, font_size: float):
             improved = False
             rounds += 1
             for src in range(cols):
-                if best_w[src] - step < max(1.35, head_mins[src] * 0.92):
+                if best_w[src] - step < max(1.55, head_mins[src]):
                     continue
                 for dst in range(cols):
                     if src == dst:
@@ -361,18 +369,18 @@ def build_table(doc, rows, caption_key="", overrides=None):
     cols = len(rows[0])
     head = [c.strip() for c in rows[0]]
     font_size = ov.get("font_size_pt", 10.5)
-    total_cm = ov.get("width_cm", 15.0)
+    total_cm = ov.get("width_cm", 15.5)
 
     if "col_widths_cm" in ov and len(ov["col_widths_cm"]) == cols:
         widths = list(ov["col_widths_cm"])
         total_cm = sum(widths)
     elif head[:3] in (["字段名称", "数据类型", "是否为主键"], ["字段名", "数据类型", "主键"]) and cols == 5:
-        # 5列数据库表：4.15cm 首列容纳 22 字符长字段名不拆单字母，2.25cm 保障表头单行
-        widths = [4.15, 2.95, 2.25, 2.25, 3.60]
+        # 5列数据库表：4.25cm 首列容纳长字段名，2.25cm 保障表头单行，总宽 15.5cm 满版心
+        widths = [4.25, 2.95, 2.25, 2.25, 3.80]
         total_cm = sum(widths)
     elif head == ["接口", "方法", "路径", "说明", "请求参数", "响应数据"] and cols == 6:
-        # 第5章6列接口表：先基于黄金初值再用求解器针对本表内容消除单字折行
-        widths = compute_optimal_col_widths(rows, 15.0, font_size)
+        # 第5章6列接口表：基于字符渲染与断词惩罚求解 15.5cm 最优列宽
+        widths = compute_optimal_col_widths(rows, 15.5, font_size)
         total_cm = sum(widths)
     else:
         widths = compute_optimal_col_widths(rows, total_cm, font_size)
@@ -466,7 +474,14 @@ def build_table(doc, rows, caption_key="", overrides=None):
             if ri == 0:
                 set_cell_borders(cell, bottom=("single", 6))
 
-    # 表后加极小间距段落避免连续两表贴死（通过下一段 space_before 控制）
+    # 表后追加 4pt 紧凑空段，避免连续两表或紧邻正文贴边
+    sp = doc.add_paragraph()
+    spf = sp.paragraph_format
+    spf.first_line_indent = Pt(0)
+    spf.space_before = Pt(0)
+    spf.space_after = Pt(0)
+    spf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+    spf.line_spacing = Pt(4)
     return table
 
 
@@ -489,7 +504,16 @@ def add_caption(doc, text, keep_next=False, space_before=None, space_after=None,
 
 
 def add_code(doc, lines):
-    """按参考论文 P50 样式渲染代码块：15.5cm 满版心单细线矩形框，内部斜体 TNR 10.5pt、20pt 行距。"""
+    """按参考论文 P50 样式渲染代码块：15.5cm 版心单细线矩形框，英文斜体 TNR / 中文正体宋体，15.5pt 紧凑行距。"""
+    cleaned = []
+    for ln in lines:
+        s = ln.rstrip()
+        if not s:
+            continue
+        cleaned.append(s)
+    if not cleaned:
+        cleaned = [" "]
+
     table = doc.add_table(rows=1, cols=1)
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     table.autofit = False
@@ -510,9 +534,8 @@ def add_code(doc, lines):
         tblPr.append(layout)
     layout.set(qn("w:type"), "fixed")
 
-    # 内边距对齐 REF P50：左框 85.1 -> 文字 90.7（约 5.6pt ≈ 112 dxa）
     margins = OxmlElement("w:tblCellMar")
-    for side, val in (("top", "80"), ("bottom", "80"), ("left", "112"), ("right", "112")):
+    for side, val in (("top", "80"), ("bottom", "80"), ("left", "150"), ("right", "112")):
         el = OxmlElement("w:" + side)
         el.set(qn("w:w"), val)
         el.set(qn("w:type"), "dxa")
@@ -537,34 +560,43 @@ def add_code(doc, lines):
     cell.width = Cm(15.5)
     cell.text = ""
 
-    # 按最长行估算宽度防贴右框（15.5cm = 439.4pt，扣左右边距 11.2pt 余 428pt，留 22pt 呼吸空间 => 406pt）
+    # 15.5cm = 439.4pt，扣边距 13.1pt 余 426pt，留 20pt 余量 => 406pt
     code_sz = 10.5
-    max_line_pt = max((sum(estimate_char_pt(ch, 10.5) for ch in ln) for ln in lines), default=0.0)
+    max_line_pt = max((sum(estimate_char_pt(ch, 10.5) for ch in ln) for ln in cleaned), default=0.0)
     if max_line_pt > 406.0:
         code_sz = max(9.2, round(10.5 * 402.0 / max_line_pt, 1))
 
-    for idx, line in enumerate(lines):
+    for idx, raw_line in enumerate(cleaned):
         p = cell.paragraphs[0] if idx == 0 else cell.add_paragraph()
         pf = p.paragraph_format
         pf.first_line_indent = Pt(0)
         pf.left_indent = Pt(0)
         pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-        pf.line_spacing = Pt(20)
+        pf.line_spacing = Pt(15.5)
         pf.space_before = Pt(0)
         pf.space_after = Pt(0)
         pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        run = p.add_run(line if line else " ")
-        set_font(run, TNR, code_sz, ascii_font=TNR)
-        run.font.italic = True
+        lead = len(raw_line) - len(raw_line.lstrip(" "))
+        rendered = ("\u00A0" * lead) + raw_line.lstrip(" ")
+        parts = re.split(r"([\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]+)", rendered)
+        for seg in parts:
+            if not seg:
+                continue
+            run = p.add_run(seg)
+            if re.match(r"^[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]+$", seg):
+                set_font(run, SONG, code_sz)
+                run.font.italic = False
+            else:
+                set_font(run, TNR, code_sz, ascii_font=TNR)
+                run.font.italic = True
 
-    # 框后留少量呼吸间距，避免紧贴下段正文
     spacer = doc.add_paragraph()
     spf = spacer.paragraph_format
     spf.first_line_indent = Pt(0)
     spf.space_before = Pt(0)
     spf.space_after = Pt(0)
     spf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-    spf.line_spacing = Pt(6)
+    spf.line_spacing = Pt(5)
 
 
 def add_image(doc, path, width_cm=15.0, overrides=None):
@@ -592,7 +624,7 @@ def add_image(doc, path, width_cm=15.0, overrides=None):
     if max_h is not None and w and h:
         target_w = min(target_w, max_h * w / h)
     elif w and h and re.search(r"fig3-(?:[3-9]|1[2-9])\.png$", path_norm):
-        target_w = min(target_w, 7.8 * w / h)
+        target_w = min(target_w, 9.7, 6.4 * w / h)
     elif w and h and re.search(r"fig4-2\.png$", path_norm):
         target_w = min(target_w, 11.2 * w / h)
     elif w and h and re.search(r"fig4-(?:[4-9]|1[0-9]|2[0-4])\.png$", path_norm):
@@ -721,6 +753,18 @@ def build_docx(md_path, out_path):
             para.alignment = (WD_ALIGN_PARAGRAPH.DISTRIBUTE if len(text) <= 2 else WD_ALIGN_PARAGRAPH.LEFT)
         else:
             para.alignment = align or WD_ALIGN_PARAGRAPH.CENTER
+            tcPr = cell._tc.get_or_add_tcPr()
+            tcMar = tcPr.find(qn("w:tcMar"))
+            if tcMar is None:
+                tcMar = OxmlElement("w:tcMar")
+                tcPr.append(tcMar)
+            for s_name, s_val in (("top", "0"), ("bottom", "0"), ("left", "140"), ("right", "28")):
+                el = tcMar.find(qn("w:" + s_name))
+                if el is None:
+                    el = OxmlElement("w:" + s_name)
+                    tcMar.append(el)
+                el.set(qn("w:w"), s_val)
+                el.set(qn("w:type"), "dxa")
             para_bottom_border(para)
         run = para.add_run(text)
         set_font(run, SONG, size)
@@ -728,7 +772,7 @@ def build_docx(md_path, out_path):
     # 题目两行
     table = doc.add_table(rows=2, cols=2)
     for i, line in enumerate(["基于 Vue3 的校园自习室", "预约管理系统的设计与实现"]):
-        table.rows[i].height = Cm(0.80)
+        table.rows[i].height = Cm(0.95)
         cell_text(table.cell(i, 0), "题目" if i == 0 else "", W_LABEL, True)
         cell_text(table.cell(i, 1), line, W_VALUE, False)
     fix_layout(table, [W_LABEL, W_VALUE])
@@ -1152,6 +1196,8 @@ def build_docx(md_path, out_path):
         matched = False
         for label, size, bold, font, sp_before in label_specs:
             if clean_head.startswith(label):
+                if label == "Key Words:":
+                    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 if sp_before:
                     p.paragraph_format.space_before = Pt(sp_before)
                 r1 = p.add_run(label)
@@ -1164,7 +1210,11 @@ def build_docx(md_path, out_path):
                 matched = True
                 break
         if not matched:
-            if re.match(r"^代码\s*\d+-\d+\s+\S", text) and not text.endswith(("。", "；")):
+            if (
+                (re.match(r"^代码\s*\d+-\d+\s+\S", text) and not text.endswith(("。", "；")))
+                or re.match(r"^\d+、[^\n]{2,35}$", text)
+                or re.match(r"^（[一二三四五六七八九十]+）[^\n]{2,25}$", text)
+            ):
                 p.paragraph_format.keep_with_next = True
             add_inline(p, text)
         i += 1

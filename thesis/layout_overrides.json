@@ -2,10 +2,10 @@
   "_comment": "声明式逐页排版微调表：每一项均由 Python 精确计算剩余空间或字符渲染宽度，并经逐页 PNG 视觉复核确认。",
   "images": {
     "fig3-1.png": {
-      "max_height_cm": 15.6
+      "max_height_cm": 11.4
     },
     "fig3-10.png": {
-      "max_height_cm": 7.6
+      "max_height_cm": 7.0
     },
     "fig3-11.png": {
       "max_height_cm": 9.8
@@ -50,10 +50,13 @@
       "max_height_cm": 9.2
     },
     "74-student-ai-workspace.png": {
-      "max_height_cm": 9.3
+      "max_height_cm": 8.6
     },
     "75-student-ai-rules.png": {
-      "max_height_cm": 9.3
+      "max_height_cm": 8.6
+    },
+    "85-student-ai-return-navigation.png": {
+      "max_height_cm": 11.2
     },
     "82-student-ai-change-condition.png": {
       "max_height_cm": 9.3
@@ -69,9 +72,6 @@
     },
     "73-admin-ai-evidence.png": {
       "max_height_cm": 6.1
-    },
-    "fig3-19.png": {
-      "max_height_cm": 6.8
     },
     "09-seat-select.png": {
       "max_height_cm": 9.8
@@ -93,131 +93,61 @@
       "line_spacing_pt": 12.0
     },
     "表 4-23": {
-      "font_size_pt": 9.5
+      "col_widths_cm": [2.85, 5.15, 3.40, 1.35, 2.75],
+      "font_size_pt": 9.5,
+      "line_spacing_pt": 13.5
     },
     "表 4-24": {
-      "col_widths_cm": [
-        1.3,
-        1.85,
-        5.55,
-        3.85,
-        2.45
-      ]
+      "col_widths_cm": [1.45, 2.15, 5.55, 3.90, 2.45],
+      "line_spacing_pt": 13.5
     },
     "表 4-25": {
-      "line_spacing_pt": 14.5
+      "col_widths_cm": [1.52, 1.38, 5.95, 4.05, 2.60],
+      "line_spacing_pt": 13.5
     },
     "表 5-1": {
-      "col_widths_cm": [
-        1.88,
-        1.52,
-        3.0,
-        2.65,
-        3.91,
-        2.24
-      ]
-    },
-    "表 5-2": {
-      "col_widths_cm": [
-        2.26,
-        1.31,
-        3.61,
-        3.38,
-        2.52,
-        2.12
-      ]
-    },
-    "表 5-3": {
-      "col_widths_cm": [
-        1.95,
-        1.24,
-        4.03,
-        2.71,
-        2.8,
-        2.47
-      ]
-    },
-    "表 5-4": {
-      "col_widths_cm": [
-        2.48,
-        1.47,
-        3.4,
-        2.61,
-        3.02,
-        2.22
-      ]
+      "col_widths_cm": [1.90, 1.65, 3.10, 2.65, 3.85, 2.35]
     },
     "表 5-7": {
-      "col_widths_cm": [
-        1.7,
-        1.48,
-        4.28,
-        2.62,
-        3.0,
-        2.12
-      ]
+      "col_widths_cm": [2.05, 1.65, 3.85, 2.55, 3.25, 2.15]
     },
     "表 5-8": {
-      "col_widths_cm": [
-        2.75,
-        1.65,
-        2.75,
-        2.5,
-        3.48,
-        2.07
-      ]
+      "col_widths_cm": [2.75, 1.60, 3.35, 2.40, 3.30, 2.10]
     },
-    "表 5-9": {
-      "col_widths_cm": [
-        2.25,
-        1.37,
-        3.31,
-        3.0,
-        2.77,
-        2.5
-      ]
-    },
-    "表 5-12": {
-      "col_widths_cm": [
-        2.15,
-        1.45,
-        4.0,
-        2.5,
-        2.38,
-        2.72
-      ]
+    "表 5-11": {
+      "col_widths_cm": [2.25, 1.65, 4.30, 2.40, 2.85, 2.05]
     },
     "表 5-14": {
-      "col_widths_cm": [
-        2.25,
-        1.45,
-        4.45,
-        2.3,
-        2.2,
-        2.35
-      ]
+      "col_widths_cm": [2.40, 1.55, 4.35, 2.35, 2.15, 2.70]
+    },
+    "表 5-15": {
+      "col_widths_cm": [2.25, 1.55, 4.35, 2.35, 2.20, 2.80],
+      "keep_together": false
     },
     "表 6-2": {
-      "col_widths_cm": [
-        2.1,
-        1.05,
-        3.35,
-        3.0,
-        3.0,
-        2.5
-      ],
-      "font_size_pt": 9.0,
-      "line_spacing_pt": 13.0
+      "col_widths_cm": [2.35, 1.20, 3.80, 3.05, 3.05, 2.05],
+      "font_size_pt": 10.5,
+      "line_spacing_pt": 14.5
     },
     "表 6-3": {
-      "font_size_pt": 9.5
+      "col_widths_cm": [2.25, 1.15, 3.85, 3.30, 2.90, 2.05],
+      "font_size_pt": 10.5,
+      "line_spacing_pt": 14.5
     },
     "表 6-4": {
-      "col_widths_cm": [
-        4.44,
-        5.52,
-        5.24
-      ]
+      "col_widths_cm": [2.45, 2.20, 5.15, 5.70],
+      "font_size_pt": 10.5,
+      "line_spacing_pt": 14.5
+    },
+    "表 6-5": {
+      "col_widths_cm": [2.65, 2.10, 5.65, 5.10],
+      "font_size_pt": 10.5,
+      "line_spacing_pt": 14.5
+    },
+    "表 6-6": {
+      "col_widths_cm": [3.90, 6.35, 5.25],
+      "font_size_pt": 10.5,
+      "line_spacing_pt": 14.5
     },
     "表 3-1": {
       "line_spacing_pt": 14.0
@@ -226,7 +156,7 @@
       "line_spacing_pt": 14.0
     },
     "表 3-3": {
-      "line_spacing_pt": 14.0
+      "line_spacing_pt": 13.0
     }
   },
   "headings": {}
