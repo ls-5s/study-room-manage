@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""对照《论文终稿.docx》统一《专业综合实战2-实训报告册.docx》正文区段落字体样式。
+"""对照《论文终稿.docx》统一《专业综合实战2-实训报告册.docx》的文字字体。
 
 严格约束：
-  1. 仅操作项目 1–6（Table[1, 2, 3, 4, 5, 6]）的 R7C0 单元格直接段落（跳过 p[0]）。
-  2. 100% 不碰任何表格：不碰成绩表（Table[0]）、外框表头/成绩行，
-     也不碰 R7C0 内部嵌套的数据表和代码块框。
+  1. 项目 1–6（Table[1, 2, 3, 4, 5, 6]）的 R7C0 直接段落按论文正文/标题样式同步。
+  2. 表格之外只同步封面、成绩表标题和 6 个项目页标题；保留原模板字号与布局。
+  3. 不碰成绩表（Table[0]）、外框表头/成绩行，也不碰 R7C0 内部嵌套的数据表和代码块框。
 """
 import os
 import re
@@ -19,6 +19,8 @@ DOCX_PATH = os.path.join(ROOT, "docs", "实训报告册", "专业综合实战2-�
 
 SONG = "宋体"
 HEI = "黑体"
+KAI = "楷体"
+ZHONGSONG = "华文中宋"
 TNR = "Times New Roman"
 BLACK = RGBColor(0, 0, 0)
 
@@ -146,11 +148,55 @@ def style_paragraph(p, cat):
             apply_run_font(r, SONG, 12, bold=bool(r.font.bold), asc_font=TNR)
 
 
+def style_front_matter(doc):
+    """同步表格外文字字体，保留模板字号、行距和对齐方式。"""
+    counts = {"cover": 0, "meta": 0, "score": 0, "report": 0}
+    for p in doc.paragraphs:
+        text = p.text.strip()
+        if not text:
+            continue
+        if text == "实训报告册":
+            cat = "cover"
+            font_name, asc_font, bold = ZHONGSONG, TNR, True
+        elif text.startswith(("课程名称：", "学生姓名：")):
+            cat = "meta"
+            font_name, asc_font, bold = KAI, TNR, None
+        elif text == "实训项目成绩统计表":
+            cat = "score"
+            font_name, asc_font, bold = HEI, TNR, True
+        elif text == "成都锦城学院实训报告":
+            cat = "report"
+            font_name, asc_font, bold = HEI, TNR, True
+        else:
+            continue
+        for r in p.runs:
+            if not r.text:
+                continue
+            size = r.font.size.pt if r.font.size is not None else None
+            if size is None and p.style.font.size is not None:
+                size = p.style.font.size.pt
+            if size is None:
+                raise RuntimeError(f"表格外文字缺少可用字号：{text}")
+            apply_run_font(
+                r,
+                font_name,
+                size,
+                bold=bold if bold is not None else bool(r.font.bold),
+                asc_font=asc_font,
+            )
+        counts[cat] += 1
+    expected = {"cover": 1, "meta": 2, "score": 1, "report": 6}
+    if counts != expected:
+        raise RuntimeError(f"表格外文字分类计数异常：actual={counts}, expected={expected}")
+    return counts
+
+
 def main():
     if not os.path.exists(DOCX_PATH):
         raise FileNotFoundError(f"实训报告册不存在：{DOCX_PATH}")
 
     doc = Document(DOCX_PATH)
+    front_counts = style_front_matter(doc)
     counts = {"h1": 0, "h2": 0, "fig": 0, "tbl": 0, "code": 0, "body": 0, "bullet": 0}
     others = []
 
@@ -175,6 +221,7 @@ def main():
 
     doc.save(DOCX_PATH)
     print(f"Synced thesis paragraph styles in {DOCX_PATH}: {counts} (total={sum(counts.values())})")
+    print(f"Synced non-table fonts: {front_counts}")
 
 
 if __name__ == "__main__":
